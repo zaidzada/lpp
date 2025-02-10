@@ -167,9 +167,9 @@ def main(
 
             # save
             output_path = Path(
-                root=f"results/encoding{suffix}",
+                root="results/encoding",
                 sub=sub,
-                datatype=modelname,
+                datatype=f"{modelname}{suffix}",
                 ext="npz",
             )
             output_path.mkdirs()
