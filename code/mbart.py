@@ -6,50 +6,9 @@ from tqdm import tqdm
 from transformers import AutoModel, AutoTokenizer
 from util.constants import LANGS, RUNS
 from util.path import Path
+from util.transcript import get_transcript
 
 torch.set_grad_enabled(False)
-
-
-def parse_trees_to_dataframe(file_path):
-    data = []
-
-    with open(file_path, "r") as file:
-        for sentence_index, line in enumerate(file):
-            tree_string = line.strip()
-            try:
-                tree = nltk.Tree.fromstring(tree_string)
-                for word, pos in tree.pos():
-                    data.append(
-                        {"word": word, "pos": pos, "sentence_index": sentence_index}
-                    )
-            except ValueError:
-                print(f"Failed to parse line {sentence_index + 1}")
-
-    df = pd.DataFrame(data)
-    return df
-
-
-def get_transcript(lang: str) -> pd.DataFrame:
-    transcript_path = f"ds003643/annotation/{lang}/lpp{lang}_word_information.csv"
-    parse_tree_path = f"ds003643/annotation/{lang}/lpp{lang}_tree.csv"
-
-    if lang == "FR":
-        parse_tree_path = parse_tree_path.replace(".csv", "_fixed.csv")
-
-    df_transcript = pd.read_csv(transcript_path, index_col=0)
-    df_parse_tree = parse_trees_to_dataframe(parse_tree_path)
-    df_transcript["sentence_index"] = df_parse_tree["sentence_index"]
-
-    empty_mask = (
-        (df_transcript.word == " ")
-        | (df_transcript.word == "")
-        | df_transcript.word.isna()
-    )
-    if empty_mask.any():
-        print(f"{lang} transcript has {empty_mask.sum()} empty word column values.")
-        df_transcript.loc[empty_mask, "word"] = df_transcript.loc[empty_mask, "lemma"]
-
-    return df_transcript
 
 
 def main(language: list[str], modelname: str, device: str, **kwargs):

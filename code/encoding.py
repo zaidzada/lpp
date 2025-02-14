@@ -1,5 +1,6 @@
 """Encoding"""
 
+import json
 import warnings
 from collections import defaultdict
 
@@ -15,8 +16,18 @@ from sklearn.model_selection import KFold, LeaveOneGroupOut
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from tqdm import tqdm
-from util.constants import LANGS, N_RUNS, RAW_BOLD_SLICES, RUNS, SUB_TO_RUN, SUBS, TR
+from util.constants import (
+    LANGS,
+    N_RUNS,
+    RAW_BOLD_SLICES,
+    RUNS,
+    SUB_TO_RUN,
+    SUBS,
+    TR,
+    TRIAL_TRS,
+)
 from util.path import Path
+from util.transcript import get_transcript
 from voxelwise_tutorials.delayer import Delayer
 
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -42,8 +53,9 @@ def get_sub_bold(sub: str, lang: str, hemi: str = "L") -> np.ndarray:
         sub_run = SUB_TO_RUN[sub][run]
         bold_path.update(run=sub_run)
         data = nib.load(bold_path).agg_data()
+        data = data[RAW_BOLD_SLICES[lang]]
         bold.append(data)
-    return bold
+    return np.vstack(bold)
 
 
 def get_whisper_features(lang: str, modelname: str) -> np.ndarray:
@@ -52,88 +64,135 @@ def get_whisper_features(lang: str, modelname: str) -> np.ndarray:
     for run in RUNS:
         audio_path.update(run=run)
         feature = np.load(audio_path)
+
+        n_trs = TRIAL_TRS[lang][run - 1]
+        n_features = len(feature)
+
+        if n_features > n_trs:
+            feature = feature[:n_trs]
+
         features.append(feature)
+
+    features = np.vstack(features)
     return features
 
 
-def get_mbart_features(lang: str, modelname: str) -> np.ndarray:
+def get_transcript_features(
+    lang: str, modelname: str, downsample: bool = True
+) -> np.ndarray:
+    # reduces transcript over tokens
     emb_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", run="X", ext="npy")
-
     transcript_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", ext="csv")
-    df_transcript = pd.read_csv(transcript_path)
-    df_transcript["TR"] = df_transcript.onset.divide(TR).apply(np.floor).apply(int)
+
+    cols = ["word_idx", "word", "lemma", "onset", "offset", "section"]
+    df_transcript = pd.read_csv(transcript_path, usecols=cols)
 
     features = []
+    transcripts = []
     for run in RUNS:
         emb_path.update(run=run)
         feature = np.load(emb_path)
 
         df_run = df_transcript[df_transcript.section == run]
+        df_run.reset_index(drop=True, inplace=True)
         assert len(df_run) == len(feature)
 
-        n_trs = int(np.ceil(df_run.offset.iloc[-1] / TR))
-        run_features = np.zeros((n_trs, feature.shape[-1]), dtype=feature.dtype)
-        for tr in range(n_trs):
-            tr_mask = (df_run["TR"] == tr).to_numpy()
-            if tr_mask.any():
-                run_features[tr] = feature[tr_mask, ...].mean(0)
-        features.append(run_features)
+        reduce_features = []
+        for _, df_word in df_run.groupby("word_idx"):
+            reduce_features.append(feature[df_word.index].mean(0))
+        features.append(np.stack(reduce_features))
+        transcripts.append(df_run.groupby("word_idx").first())
 
-    return features
+    transcript = pd.concat(transcripts)
+    features = np.vstack(features)
+
+    if downsample:
+        features = downsample_features(lang, transcript, features)
+
+    return transcript, features
+
+
+def downsample_features(language, transcript_df, features):
+    feature_dim = features.shape[-1]
+    transcript_df["TR"] = transcript_df.onset.divide(TR).apply(np.floor).apply(int)
+
+    new_features = []
+    for section, section_df in transcript_df.groupby("section"):
+        n_trs = TRIAL_TRS[language][section - 1]
+        run_features = np.zeros((n_trs, feature_dim), dtype=features.dtype)
+        for tr in range(n_trs):
+            tr_mask = section_df["TR"] == tr
+            if tr_mask.any():
+                tr_indices = section_df.index[tr_mask]
+                run_features[tr] = features[tr_indices, ...].mean(0)
+        new_features.append(run_features)
+
+    return np.vstack(new_features)
+
+
+def get_features(lang: str, modelname: str) -> np.ndarray:
+    if "spectral" in modelname or "whisper" in modelname:
+        return get_whisper_features(lang, modelname)
+    else:
+        return get_transcript_features(lang, modelname)
+
+
+def rereference_features(language: str, reference: str, reference_features):
+
+    with open(f"mats/align_{language}_{reference}.json", "r") as fp:
+        align_dict = json.load(fp)
+
+    transcript = get_transcript(language)
+
+    t1i = np.array(list(map(int, align_dict.keys())))
+    aligned_transcript = transcript.loc[t1i]
+    aligned_transcript.reset_index(drop=True, inplace=True)
+
+    aligned_features = []
+    for value in align_dict.values():
+        aligned_features.append(reference_features[value].mean(0))
+    aligned_features = np.stack(aligned_features)
+
+    aligned_features = downsample_features(
+        language, aligned_transcript, aligned_features
+    )
+
+    return aligned_transcript, aligned_features
 
 
 def main(
     language: list[str],
     modelname: str,
+    reference: str,
     alphas: list[float],
     suffix: str,
     device: str,
-    first_lang: bool,
     **kwargs,
 ):
+
     if device == "cuda":
         set_backend("torch_cuda")
 
-    if first_lang:
-        # features = get_whisper_features("EN", modelname)
-        features = get_mbart_features(language[0], modelname)
+    if reference is not None:
+        _, reference_features = get_transcript_features(
+            reference, modelname, downsample=False
+        )
 
     for lang in tqdm(language, desc="lang"):
 
-        if not first_lang:
-            # features = get_whisper_features(lang, modelname)
-            features = get_mbart_features(lang, modelname)
+        if reference is None:
+            features = get_features(lang, modelname)
+        else:
+            # align reference's features with `lang`
+            _, features = rereference_features(lang, reference, reference_features)
+
+        lang_runs = TRIAL_TRS[lang]
+        run_ids = np.repeat(np.arange(N_RUNS), lang_runs)
 
         for sub in tqdm(SUBS[lang], desc="sub ", leave=False):
 
-            bolds = get_sub_bold(sub, lang)
-
-            # make sure features and bold have same number of TRs.
-            X = []
-            Y = []
-            for feature, bold in zip(features, bolds):
-
-                # first trim the bold signal based on lags.
-                bold = bold[RAW_BOLD_SLICES[lang]]
-                n_feature = len(feature)
-                n_bold = len(bold)
-
-                # then align if necessary
-                if n_feature > n_bold:
-                    X.append(feature[:n_bold])
-                    Y.append(bold)
-                elif n_feature < n_bold:
-                    X.append(feature)
-                    Y.append(bold[:n_feature])
-                else:
-                    X.append(feature)
-                    Y.append(bold)
-
-            run_lens = [len(bold) for bold in Y]
-            run_ids = np.repeat(np.arange(N_RUNS), run_lens)
-
-            X = np.vstack(X)
-            Y = np.vstack(Y)
+            X = features
+            Y = get_sub_bold(sub, lang)
 
             # Prepare model
             delays = [1, 2, 3, 4]
@@ -150,7 +209,7 @@ def main(
             result = {}
             results = defaultdict(list)
             cv = LeaveOneGroupOut()
-            i = 0
+            # i = 0
             for train_index, test_index in cv.split(X, Y, run_ids):
                 X_train, X_test = X[train_index], X[test_index]
                 Y_train, Y_test = Y[train_index], Y[test_index]
@@ -160,8 +219,8 @@ def main(
                 Y_preds = pipeline.predict(X_test)
                 scores = correlation_score(Y_test, Y_preds)
                 results["cv_scores"].append(scores.numpy(force=True))
-                result[f"preds_run-{i}"] = Y_preds.numpy(force=True)
-                i += 1
+                # result[f"preds_run-{i}"] = Y_preds.numpy(force=True)
+                # i += 1
 
             result["cv_scores"] = np.stack(results["cv_scores"])
 
@@ -181,10 +240,10 @@ if __name__ == "__main__":
 
     parser = ArgumentParser()
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
-    parser.add_argument("-m", "--modelname", default="whisper-large-v3")
+    parser.add_argument("-m", "--modelname")
+    parser.add_argument("-r", "--reference", choices=LANGS)
     parser.add_argument("-s", "--suffix", default="")
     parser.add_argument("--device", default="cpu")
-    parser.add_argument("--first-lang", action="store_true")
     parser.add_argument("--force-cpu", action="store_true")
     parser.add_argument("--alphas", default=np.logspace(0, 19, 20))
     _args = parser.parse_args()
