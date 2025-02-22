@@ -1,4 +1,4 @@
-"""Compute model-based coupling
+"""Compute model-based coupling (using DTW)
 """
 
 import nibabel as nib

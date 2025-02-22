@@ -13,12 +13,13 @@ torch.set_grad_enabled(False)
 
 def main(language: list[str], modelname: str, device: str, **kwargs):
 
-    model_alias = modelname.split("/")[-1]
+    model_alias = modelname.split("/")[-1]  # TODO pass it in, do this if not.
+
     # lang_conv = dict(EN="en_XX", FR="fr_XX", CN="ch")
     output_path = Path(root=f"mats/{model_alias}", task="lppXX", run="X", ext="npy")
 
     tokenizer = AutoTokenizer.from_pretrained(modelname)
-    model = AutoModel.from_pretrained(modelname)
+    model = AutoModel.from_pretrained(modelname, output_hidden_states=True)
     print(
         f"Model : {modelname}"
         f"Model class : {type(model)}"
@@ -33,7 +34,7 @@ def main(language: list[str], modelname: str, device: str, **kwargs):
         cls_token_id = tokenizer.cls_token_id
         sep_token_id = tokenizer.sep_token_id
 
-        transcript = get_transcript(lang)
+        transcript = get_transcript(lang, add_sentence_index=True)
         transcript.insert(0, "word_idx", transcript.index.values)
         transcript["hftoken"] = transcript.word.apply(
             lambda x: tokenizer.tokenize(" " + str(x))
@@ -46,7 +47,7 @@ def main(language: list[str], modelname: str, device: str, **kwargs):
         for run, section in tqdm(
             transcript.groupby("section"), desc="run ", leave=False
         ):
-            examples = []
+            states = []
             for _, sentence in section.groupby("sentence_index"):
                 # # for mBART
                 # example = torch.tensor([[lang_token] + sentence.token_id.tolist()])
@@ -58,9 +59,10 @@ def main(language: list[str], modelname: str, device: str, **kwargs):
                     [[cls_token_id] + sentence.token_id.tolist() + [sep_token_id]]
                 )
                 outputs = model(input_ids=example.to(device))
-                examples.append(outputs.last_hidden_state[0, 1:-1].numpy(force=True))
+                hidden_states = torch.vstack(outputs["hidden_states"])[:, 1:-1]
+                states.append(hidden_states.numpy(force=True))
 
-            embeddings = np.vstack(examples)
+            embeddings = np.concatenate(states, axis=1)
 
             output_path.update(task=f"lpp{lang}", run=f"{run}")
             output_path.mkdirs()
@@ -75,9 +77,7 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument(
-        "-m", "--modelname", default="facebook/mbart-large-50-many-to-many-mmt"
-    )
+    parser.add_argument("-m", "--modelname", default="bert-base-uncased")
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--force-cpu", action="store_true")

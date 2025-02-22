@@ -1,8 +1,13 @@
 import json
+from os.path import isfile
 
 TR = 2
+EN, CN, FR = "EN", "CN", "FR"
 
-with open("mats/subject_run_mapping.json", "r") as f:
+filename = "mats/subject_run_mapping.json"
+if not isfile(filename):
+    filename = "../" + filename
+with open(filename, "r") as f:
     SUB_TO_RUN = json.load(f)
 
 LANGS = ("EN", "CN", "FR")

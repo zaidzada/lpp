@@ -6,18 +6,7 @@ import torch
 from simalign import SentenceAligner
 from tqdm import tqdm
 from util.constants import LANGS
-from util.transcript import get_en_fr_transcripts
-
-
-def get_aligned_transcripts(from_lang: str, to_lang: str) -> tuple:
-    if from_lang == "EN" and to_lang == "FR":
-        from_df, to_df = get_en_fr_transcripts()
-    elif from_lang == "FR" and to_lang == "EN":
-        to_df, from_df = get_en_fr_transcripts()
-    else:
-        raise NotImplementedError()
-
-    return from_df, to_df
+from util.transcript import get_aligned_transcripts
 
 
 def main(from_lang: str, to_lang: str, modelname: str, device: str, **kwargs):

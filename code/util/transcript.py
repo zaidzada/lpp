@@ -1,5 +1,6 @@
 import numpy as np
 import pandas as pd
+from util.constants import EN, FR
 
 
 def get_transcript(lang: str, add_sentence_index: bool = False) -> pd.DataFrame:
@@ -18,7 +19,7 @@ def get_transcript(lang: str, add_sentence_index: bool = False) -> pd.DataFrame:
         | df_transcript.word.isna()
     )
     if empty_mask.any():
-        print(f"{lang} transcript has {empty_mask.sum()} empty word column values.")
+        # print(f"{lang} transcript has {empty_mask.sum()} empty word column values.")
         df_transcript.loc[empty_mask, "word"] = df_transcript.loc[empty_mask, "lemma"]
 
     if add_sentence_index:
@@ -51,8 +52,8 @@ def parse_trees_to_dataframe(file_path: str):
 
 def get_en_fr_transcripts():
     # align french and english transcripts
-    dft_en = get_transcript("EN", add_sentence_index=True)
-    dft_fr = get_transcript("FR", add_sentence_index=True)
+    dft_en = get_transcript(EN, add_sentence_index=True)
+    dft_fr = get_transcript(FR, add_sentence_index=True)
 
     dft_en.drop(3919, inplace=True)  # sentence 318: "i" in english but not in french
     dft_en.loc[3919:, "sentence_index"] -= 1
@@ -70,3 +71,23 @@ def get_en_fr_transcripts():
     dft_fr.reset_index(drop=True, inplace=True)
 
     return dft_en, dft_fr
+
+
+def get_aligned_transcripts(from_lang: str, to_lang: str, copy: bool = True) -> tuple:
+
+    if from_lang == to_lang:
+        lang_df = get_transcript(from_lang, add_sentence_index=True)
+        from_df = lang_df
+        to_df = lang_df
+    elif from_lang == EN and to_lang == FR:
+        from_df, to_df = get_en_fr_transcripts()
+    elif from_lang == FR and to_lang == EN:
+        to_df, from_df = get_en_fr_transcripts()
+    else:
+        raise NotImplementedError()
+
+    if copy:
+        from_df = from_df.copy()
+        to_df = to_df.copy()
+
+    return from_df, to_df

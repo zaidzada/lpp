@@ -58,7 +58,7 @@ def get_sub_bold(sub: str, lang: str, hemi: str = "L") -> np.ndarray:
     return np.vstack(bold)
 
 
-def get_whisper_features(lang: str, modelname: str) -> np.ndarray:
+def get_whisper_features(lang: str, modelname: str, **kwargs) -> np.ndarray:
     audio_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", run="X", ext="npy")
     features = []
     for run in RUNS:
@@ -78,7 +78,7 @@ def get_whisper_features(lang: str, modelname: str) -> np.ndarray:
 
 
 def get_transcript_features(
-    lang: str, modelname: str, downsample: bool = True
+    lang: str, modelname: str, layer: int = -1, downsample: bool = True, **kwargs
 ) -> np.ndarray:
     # reduces transcript over tokens
     emb_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", run="X", ext="npy")
@@ -91,7 +91,8 @@ def get_transcript_features(
     transcripts = []
     for run in RUNS:
         emb_path.update(run=run)
-        feature = np.load(emb_path)
+        feature = np.load(emb_path.fpath, mmap_mode="r")
+        feature = feature[layer]
 
         df_run = df_transcript[df_transcript.section == run]
         df_run.reset_index(drop=True, inplace=True)
@@ -109,7 +110,7 @@ def get_transcript_features(
     if downsample:
         features = downsample_features(lang, transcript, features)
 
-    return transcript, features
+    return features
 
 
 def downsample_features(language, transcript_df, features):
@@ -130,11 +131,11 @@ def downsample_features(language, transcript_df, features):
     return np.vstack(new_features)
 
 
-def get_features(lang: str, modelname: str) -> np.ndarray:
+def get_features(lang: str, modelname: str, **kwargs) -> np.ndarray:
     if "spectral" in modelname or "whisper" in modelname:
-        return get_whisper_features(lang, modelname)
+        return get_whisper_features(lang, modelname, **kwargs)
     else:
-        return get_transcript_features(lang, modelname)
+        return get_transcript_features(lang, modelname, **kwargs)
 
 
 def rereference_features(language: str, reference: str, reference_features):
@@ -163,6 +164,7 @@ def rereference_features(language: str, reference: str, reference_features):
 def main(
     language: list[str],
     modelname: str,
+    layer: int,
     reference: str,
     alphas: list[float],
     suffix: str,
@@ -174,14 +176,14 @@ def main(
         set_backend("torch_cuda")
 
     if reference is not None:
-        _, reference_features = get_transcript_features(
-            reference, modelname, downsample=False
+        reference_features = get_transcript_features(
+            reference, modelname, layer=layer, downsample=False
         )
 
     for lang in tqdm(language, desc="lang"):
 
         if reference is None:
-            features = get_features(lang, modelname)
+            features = get_features(lang, modelname, layer=layer)
         else:
             # align reference's features with `lang`
             _, features = rereference_features(lang, reference, reference_features)
@@ -209,7 +211,7 @@ def main(
             result = {}
             results = defaultdict(list)
             cv = LeaveOneGroupOut()
-            # i = 0
+            i = 0
             for train_index, test_index in cv.split(X, Y, run_ids):
                 X_train, X_test = X[train_index], X[test_index]
                 Y_train, Y_test = Y[train_index], Y[test_index]
@@ -219,8 +221,8 @@ def main(
                 Y_preds = pipeline.predict(X_test)
                 scores = correlation_score(Y_test, Y_preds)
                 results["cv_scores"].append(scores.numpy(force=True))
-                # result[f"preds_run-{i}"] = Y_preds.numpy(force=True)
-                # i += 1
+                result[f"preds_run-{i}"] = Y_preds.numpy(force=True)
+                i += 1
 
             result["cv_scores"] = np.stack(results["cv_scores"])
 
@@ -228,6 +230,7 @@ def main(
             output_path = Path(
                 root="results/encoding",
                 sub=sub,
+                layer=str(layer),
                 datatype=f"{modelname}{suffix}",
                 ext="npz",
             )
@@ -241,6 +244,7 @@ if __name__ == "__main__":
     parser = ArgumentParser()
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("-m", "--modelname")
+    parser.add_argument("--layer", type=int)
     parser.add_argument("-r", "--reference", choices=LANGS)
     parser.add_argument("-s", "--suffix", default="")
     parser.add_argument("--device", default="cpu")
