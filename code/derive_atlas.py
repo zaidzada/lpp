@@ -7,6 +7,7 @@ import nibabel as nib
 import numpy as np
 import requests
 from tqdm import tqdm
+from util.constants import LANGS, N_RUNS, SUB_TO_RUN, SUBS
 from util.path import Path
 
 
@@ -40,7 +41,7 @@ def schaefer(
     return local_files
 
 
-def main(root: str, sub: str, task: str, run: str, hemi: str, space: str, **kwargs):
+def main(root: str, hemi: str, space: str, **kwargs):
 
     files = schaefer()
     lh_labels, _, lh_names = nib.freesurfer.io.read_annot(files[0])
@@ -50,53 +51,57 @@ def main(root: str, sub: str, task: str, run: str, hemi: str, space: str, **kwar
     lh_parc_masks = {i: lh_labels == i for i in range(1, len(lh_names))}
     rh_parc_masks = {i: rh_labels == i for i in range(1, len(rh_names))}
 
+    names = lh_names
+    masks = lh_parc_masks
+    if hemi == "R":
+        names = rh_names
+        masks = rh_parc_masks
+
     bold_path = Path(
         root=root,
         datatype="func",
-        sub=sub,
-        task=task,
-        run=run,
+        sub="",
+        task="",
+        run="",
         hemi=hemi,
         space=space,
         suffix="bold",
         ext=".func.gii",
     )
 
-    for bold_filepath in tqdm(list(bold_path.match())):
+    for language in tqdm(LANGS):
+        for run in tqdm(np.arange(N_RUNS), leave=False):
+            for sub in tqdm(SUBS[language], leave=False):
+                sub_run_id = SUB_TO_RUN[sub][run]
+                bold_path.update(sub=sub, run=sub_run_id, task=f"lpp{language}")
 
-        output_path = Path.frompath(bold_filepath)
+                bold_gii = nib.load(bold_path)
+                bold_data = bold_gii.agg_data()
 
-        bold_gii = nib.load(bold_filepath)
-        bold_data = bold_gii.agg_data()
+                parcel_data = np.zeros(
+                    (len(bold_data), len(names) - 1), dtype=bold_data.dtype
+                )
+                for i in range(1, len(names)):
+                    parcel_mask = masks[i]
+                    parcel_data[:, i - 1] = bold_data[:, parcel_mask].mean(-1)
 
-        names = lh_names
-        masks = lh_parc_masks
-        if output_path["hemi"] == "R":
-            names = rh_names
-            masks = rh_parc_masks
+                clean_gii = nib.gifti.GiftiImage(
+                    header=bold_gii.header, extra=bold_gii.extra
+                )
+                clean_gii.add_gifti_data_array(nib.gifti.GiftiDataArray(parcel_data))
 
-        parcel_data = np.zeros((len(bold_data), len(names) - 1), dtype=bold_data.dtype)
-        for i in range(1, len(names)):
-            parcel_mask = masks[i]
-            parcel_data[:, i - 1] = bold_data[:, parcel_mask].mean(-1)
-
-        clean_gii = nib.gifti.GiftiImage(header=bold_gii.header, extra=bold_gii.extra)
-        clean_gii.add_gifti_data_array(nib.gifti.GiftiDataArray(parcel_data))
-
-        output_path.update(root="downsampled")
-        output_path.mkdirs()
-        nib.save(clean_gii, output_path)
+                output_path = bold_path.copy()
+                output_path.update(root="derivatives/downsampled", space="schaefer1k")
+                output_path.mkdirs()
+                nib.save(clean_gii, output_path)
 
 
 if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("--root", type=str, default="cleaned")
-    parser.add_argument("-s", "--sub", type=str, default="*")
-    parser.add_argument("-t", "--task", type=str, default="*")
-    parser.add_argument("-r", "--run", type=str, default="*")
-    parser.add_argument("-e", "--hemi", type=str, default="*")
+    parser.add_argument("--root", type=str, default="derivatives/cleaned")
+    parser.add_argument("-e", "--hemi", type=str, default="L")
     parser.add_argument("-p", "--space", type=str, default="fsaverage6")
     parser.add_argument("-v", "--verbose", action="store_true")
 

@@ -37,13 +37,13 @@ torch.set_grad_enabled(False)
 def get_sub_bold(sub: str, lang: str, hemi: str = "L") -> np.ndarray:
 
     bold_path = Path(
-        root="downsampled",
+        root="derivatives/downsampled",
         datatype="func",
         sub=sub,
         task=f"lpp{lang}",
         run="00",
         hemi=hemi,
-        space="fsaverage6",
+        space="schaefer1k",
         suffix="bold",
         ext=".func.gii",
     )

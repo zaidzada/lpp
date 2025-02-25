@@ -2,6 +2,8 @@ import numpy as np
 import pandas as pd
 from util.constants import EN, FR
 
+DEFAULT_COLS = ["word", "lemma", "onset", "offset", "section"]
+
 
 def get_transcript(lang: str, add_sentence_index: bool = False) -> pd.DataFrame:
     transcript_path = f"ds003643/annotation/{lang}/lpp{lang}_word_information.csv"
@@ -10,8 +12,7 @@ def get_transcript(lang: str, add_sentence_index: bool = False) -> pd.DataFrame:
     if lang == "FR":
         parse_tree_path = parse_tree_path.replace(".csv", "_fixed.csv")
 
-    cols = ["word", "lemma", "onset", "offset", "section"]
-    df_transcript = pd.read_csv(transcript_path, usecols=cols)
+    df_transcript = pd.read_csv(transcript_path, usecols=DEFAULT_COLS)
 
     empty_mask = (
         (df_transcript.word == " ")
@@ -50,44 +51,19 @@ def parse_trees_to_dataframe(file_path: str):
     return df
 
 
-def get_en_fr_transcripts():
-    # align french and english transcripts
-    dft_en = get_transcript(EN, add_sentence_index=True)
-    dft_fr = get_transcript(FR, add_sentence_index=True)
+def get_aligned_transcript(lang: str, copy: bool = True) -> pd.DataFrame:
 
-    dft_en.drop(3919, inplace=True)  # sentence 318: "i" in english but not in french
-    dft_en.loc[3919:, "sentence_index"] -= 1
-    dft_en.loc[8523:, "sentence_index"] += 1  # break up sentence 806
-    dft_en.drop(np.arange(10082, 10088), inplace=True)  # remove sentences 972-974
-    dft_en.loc[10088:, "sentence_index"] -= 3
-    dft_en.drop(np.arange(10114, 10123), inplace=True)  # remove sentences 976-978
-    dft_en.loc[10123:, "sentence_index"] -= 3
-    dft_en = dft_en.loc[:15231]
+    transcript_path = f"mats/lpp{lang}_aligned_transcript.csv"
+    transcript_df = pd.read_csv(
+        transcript_path, usecols=DEFAULT_COLS + ["sentence_index"]
+    )
 
-    dft_fr.iloc[6243:, -1] += 1  # sentence 523 combines two sentences in english
-    dft_fr.iloc[6285:, -1] += 1  # break up sentence 528
-
-    dft_en.reset_index(drop=True, inplace=True)
-    dft_fr.reset_index(drop=True, inplace=True)
-
-    return dft_en, dft_fr
-
-
-def get_aligned_transcripts(from_lang: str, to_lang: str, copy: bool = True) -> tuple:
-
-    if from_lang == to_lang:
-        lang_df = get_transcript(from_lang, add_sentence_index=True)
-        from_df = lang_df
-        to_df = lang_df
-    elif from_lang == EN and to_lang == FR:
-        from_df, to_df = get_en_fr_transcripts()
-    elif from_lang == FR and to_lang == EN:
-        to_df, from_df = get_en_fr_transcripts()
-    else:
-        raise NotImplementedError()
+    # transcript_path = f"mats/lpp{lang}_aligned_punctd_transcript.csv"
+    # transcript_df = pd.read_csv(
+    #     transcript_path, usecols=DEFAULT_COLS + ["word_punc", "sentence_index"]
+    # )
 
     if copy:
-        from_df = from_df.copy()
-        to_df = to_df.copy()
+        return transcript_df.copy()
 
-    return from_df, to_df
+    return transcript_df

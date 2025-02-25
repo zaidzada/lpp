@@ -30,7 +30,7 @@ def main(root: str, hemi: str, space: str, **kwargs):
                 bold_path.update(task=f"lpp{lang}", sub=sub, run=sub_run)
                 bold_gii = nib.load(bold_path)
                 bold_data = bold_gii.agg_data()
-                bold_data = bold_data[RAW_BOLD_SLICES[lang], ...]
+                # bold_data = bold_data[RAW_BOLD_SLICES[lang], ...]
 
                 if group_avg is None:
                     group_avg = np.zeros(bold_data.shape, dtype=bold_data.dtype)
@@ -42,7 +42,9 @@ def main(root: str, hemi: str, space: str, **kwargs):
             clean_gii.add_gifti_data_array(nib.gifti.GiftiDataArray(group_avg))
 
             output_path = bold_path.copy()
-            output_path.update(root="grouped", sub=f"group{lang}", run=f"{run:02d}")
+            output_path.update(
+                root="derivatives/grouped", sub=f"group{lang}", run=f"{1 + run:02d}"
+            )
             output_path.mkdirs()
             nib.save(clean_gii, output_path)
 
@@ -51,9 +53,9 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("--root", type=str, default="downsampled")
+    parser.add_argument("--root", type=str, default="derivatives/downsampled")
     parser.add_argument("-e", "--hemi", type=str, default="L")
-    parser.add_argument("-p", "--space", type=str, default="fsaverage6")
+    parser.add_argument("-p", "--space", type=str, default="schaefer1k")
     parser.add_argument("-v", "--verbose", action="store_true")
 
     main(**vars(parser.parse_args()))

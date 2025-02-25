@@ -63,10 +63,10 @@ def extract_compcor(
             comp_selector = comp_sorted[:n_comps]
         else:
             comp_selector = comp_sorted
-            print(
-                f"Warning: Only {len(comp_sorted)} {method} "
-                f"components available ({n_comps} requested)"
-            )
+            # print(
+            #     f"Warning: Only {len(comp_sorted)} {method} "
+            #     f"components available ({n_comps} requested)"
+            # )
 
     # Or components necessary to capture n proportion of variance
     else:

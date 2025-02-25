@@ -5,14 +5,14 @@ import nibabel as nib
 import numpy as np
 from himalaya.scoring import correlation_score
 from tqdm import tqdm
-from util.constants import EN, FR, LANGS, N_RUNS, SUBS, TR
+from util.constants import CN, EN, FR, LANGS, N_RUNS, RAW_BOLD_SLICES, SUBS, TR
 from util.path import Path
-from util.transcript import get_aligned_transcripts
+from util.transcript import get_aligned_transcript
 
 LANG2MODEL = {
-    EN: "bert-base-uncased",
-    # CN: "bert-base-chinese",
-    FR: "bert-base-french-europeana-cased",
+    EN: "bert-english",
+    CN: "bert-chinese",
+    FR: "bert-french",
 }
 
 
@@ -27,53 +27,48 @@ def main(**kwargs):
     )
 
     group_path = Path(
-        root="grouped",
+        root="derivatives/grouped",
         datatype="func",
         sub="group",
         task="",
         run="",
         hemi="L",
-        space="fsaverage6",
+        space="schaefer1k",
         suffix="bold",
         ext=".func.gii",
     )
 
     for run in tqdm(np.arange(N_RUNS), desc="run "):
-        for group_lang in (EN, FR):
+        for group_lang in LANGS:
             group_path.update(
-                sub=f"group{group_lang}", task=f"lpp{group_lang}", run=f"{run:02d}"
+                sub=f"group{group_lang}", task=f"lpp{group_lang}", run=f"{run + 1:02d}"
             )
             group_data = nib.load(group_path).agg_data()
+            group_data = group_data[RAW_BOLD_SLICES[group_lang]]
 
-            for sub_lang in (EN, FR):
+            group_df = get_aligned_transcript(group_lang)
+            group_df["TR"] = group_df.onset.divide(TR).apply(np.floor).apply(int)
+            section_indices = (
+                group_df[group_df.section == run + 1]
+                .groupby("sentence_index")["TR"]
+                .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
+                .tolist()
+            )
+            parts = [group_data[slc] for slc in section_indices]
+            sentence_group_data = np.stack([p.mean(0) for p in parts])
+
+            for sub_lang in LANGS:
+                sub_df = get_aligned_transcript(sub_lang)
+                sub_df["TR"] = sub_df.onset.divide(TR).apply(np.floor).apply(int)
+                section_indices = (
+                    sub_df[sub_df.section == run + 1]
+                    .groupby("sentence_index")["TR"]
+                    .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
+                    .tolist()
+                )
 
                 modelname = LANG2MODEL[sub_lang]
-                bold_path.update(datatype=modelname, layer=11)
-
-                group_lang_df, sub_lang_df = get_aligned_transcripts(
-                    group_lang, sub_lang
-                )
-                group_lang_df["TR"] = (
-                    group_lang_df.onset.divide(TR).apply(np.floor).apply(int)
-                )
-                section_indices = (
-                    group_lang_df[group_lang_df.section == run + 1]
-                    .groupby("sentence_index")["TR"]
-                    .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
-                    .tolist()
-                )
-                parts = [group_data[slc] for slc in section_indices]
-                sentence_group_data = np.stack([p.mean(0) for p in parts])
-
-                sub_lang_df["TR"] = (
-                    sub_lang_df.onset.divide(TR).apply(np.floor).apply(int)
-                )
-                section_indices = (
-                    sub_lang_df[sub_lang_df.section == run + 1]
-                    .groupby("sentence_index")["TR"]
-                    .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
-                    .tolist()
-                )
+                bold_path.update(datatype=modelname, layer=11)  # NOTE layer
 
                 for sub in SUBS[sub_lang]:
 
@@ -83,6 +78,9 @@ def main(**kwargs):
 
                     sub_parts = [sub_data[slc] for slc in section_indices]
                     sentence_sub_data = np.stack([p.mean(0) for p in sub_parts])
+
+                    if len(sentence_group_data) != len(sentence_sub_data):
+                        breakpoint()
 
                     scores = correlation_score(sentence_group_data, sentence_sub_data)
 

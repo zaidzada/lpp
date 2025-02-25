@@ -1,21 +1,19 @@
-import nltk
 import numpy as np
-import pandas as pd
 import torch
 from tqdm import tqdm
 from transformers import AutoModel, AutoTokenizer
-from util.constants import LANGS, RUNS
+from util.constants import LANGS
 from util.path import Path
-from util.transcript import get_transcript
+from util.transcript import get_aligned_transcript
 
 torch.set_grad_enabled(False)
 
 
-def main(language: list[str], modelname: str, device: str, **kwargs):
+def main(language: list[str], modelname: str, model_alias: str, device: str, **kwargs):
 
-    model_alias = modelname.split("/")[-1]  # TODO pass it in, do this if not.
+    if model_alias is None:
+        model_alias = modelname.split("/")[-1]
 
-    # lang_conv = dict(EN="en_XX", FR="fr_XX", CN="ch")
     output_path = Path(root=f"mats/{model_alias}", task="lppXX", run="X", ext="npy")
 
     tokenizer = AutoTokenizer.from_pretrained(modelname)
@@ -30,14 +28,13 @@ def main(language: list[str], modelname: str, device: str, **kwargs):
     model = model.to(device)
 
     for lang in tqdm(language, desc="lang"):
-        # lang_token = tokenizer.convert_tokens_to_ids(lang_conv[lang])
         cls_token_id = tokenizer.cls_token_id
         sep_token_id = tokenizer.sep_token_id
 
-        transcript = get_transcript(lang, add_sentence_index=True)
+        transcript = get_aligned_transcript(lang)
         transcript.insert(0, "word_idx", transcript.index.values)
-        transcript["hftoken"] = transcript.word.apply(
-            lambda x: tokenizer.tokenize(" " + str(x))
+        transcript["hftoken_nospace"] = transcript.word.apply(
+            lambda x: tokenizer.tokenize(str(x))
         )
         transcript = transcript.explode("hftoken", ignore_index=True)
         transcript["token_id"] = transcript.hftoken.apply(
@@ -49,17 +46,27 @@ def main(language: list[str], modelname: str, device: str, **kwargs):
         ):
             states = []
             for _, sentence in section.groupby("sentence_index"):
-                # # for mBART
-                # example = torch.tensor([[lang_token] + sentence.token_id.tolist()])
-                # outputs = model.encoder(input_ids=example.to(device))
-                # examples.append(outputs.last_hidden_state[0, 1:].numpy(force=True))
+                n_sentence_tokens = len(sentence)
+                n_context_tokens = 509 - n_sentence_tokens  # 512 - 3 special tokens
+                sentence_start_id = sentence.index[0].item()
+                context_start_id = max(0, sentence_start_id - n_context_tokens)
+                context = section.iloc[context_start_id:sentence_start_id]
 
-                # for BERT
                 example = torch.tensor(
-                    [[cls_token_id] + sentence.token_id.tolist() + [sep_token_id]]
+                    [
+                        [cls_token_id]
+                        + context["token_id"].to_list()
+                        + [sep_token_id]
+                        + sentence["token_id"].to_list()
+                        + [sep_token_id]
+                    ]
                 )
                 outputs = model(input_ids=example.to(device))
-                hidden_states = torch.vstack(outputs["hidden_states"])[:, 1:-1]
+                sentence_states = [
+                    state[:, -len(sentence) - 1 : -1, :]
+                    for state in outputs["hidden_states"]
+                ]
+                hidden_states = torch.vstack(sentence_states)
                 states.append(hidden_states.numpy(force=True))
 
             embeddings = np.concatenate(states, axis=1)
@@ -77,7 +84,8 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("-m", "--modelname", default="bert-base-uncased")
+    parser.add_argument("-m", "--modelname", required=True)
+    parser.add_argument("-a", "--model-alias", required=True)
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--force-cpu", action="store_true")

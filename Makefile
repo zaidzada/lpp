@@ -15,23 +15,28 @@ misc:
 
 clean:
 	# takes 2:30 hrs
-	python code/clean.py
+	python code/derive_cleaned.py
 
 atlas:
 	# takes 0:30 hrs
-	python code/atlas.py
+	python code/derive_atlas.py
 
 groups:
-	python code/compute_groups.py
+	python code/derive_groups.py
+	python code/derive_groups.py --root=derivatives/cleaned --space=fsaverage6
 
 isc:
-	python code/isc-temporal.py
+	python code/isc-sentence.py
+	# python code/isc-temporal.py
+
+# NOTE run sentence_align notebook
+
 
 bert_embs:
-	python code/mbart.py -m "google-bert/bert-base-uncased" -l EN
-	python code/mbart.py -m "google-bert/bert-base-chinese" -l CN
-	python code/mbart.py -m "dbmdz/bert-base-french-europeana-cased" -l FR
-	python code/mbart.py -m "google-bert/bert-base-multilingual-uncased"
+	python code/features_bert.py -l EN -a bert-english -m google-bert/bert-base-uncased
+	python code/features_bert.py -l CN -a bert-chinese -m google-bert/bert-base-chinese
+	python code/features_bert.py -l FR -a bert-french -m dbmdz/bert-base-french-europeana-cased
+	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-uncased
 
 bert_embs_across:
 	python code/bert-across.py --input-language FR --model-language EN
@@ -41,17 +46,23 @@ align_langs:
 	python code/align_langs.py -f EN -t FR
 	python code/align_langs.py -f FR -t EN
 
-enc_audio:
+encode_audio:
 	python code/encoding.py -m "spectral"
-	python code/encoding.py -m "whisper-large-v3"
+	# python code/encoding.py -m "whisper-large-v3"
 
-enc_bert:
-	python code/encoding.py -m "bert-base-uncased" -l EN --layer=11
-	python code/encoding.py -m "bert-base-chinese" -l CN --layer=11
-	python code/encoding.py -m "bert-base-french-europeana-cased" -l FR --layer=11
-	python code/encoding.py -m "bert-base-multilingual-uncased" --layer=11
-	python code/encoding.py -m "bert-base-multilingual-uncased" --layer=0
+encode_bert:
+	python code/encoding.py -m "bert-english" -l EN --layer=11
+	python code/encoding.py -m "bert-chinese" -l CN --layer=11
+	python code/encoding.py -m "bert-french" -l FR --layer=11
+	python code/encoding.py -m "bert-english" -l EN --layer=0
+	python code/encoding.py -m "bert-chinese" -l CN --layer=0
+	python code/encoding.py -m "bert-french" -l FR --layer=0
 
+encode_bert_multi:
+	python code/encoding.py -m "bert-multi" --layer=11
+	python code/encoding.py -m "bert-multi" --layer=0
+
+# re-referencing, aligns embeddings first and then trains:
 enc_across:
 	python code/encoding.py -m "bert-base-french-europeana-cased" -r FR -l EN --layer=0
 	python code/encoding.py -m "bert-base-french-europeana-cased" -r FR -l EN --layer=11
