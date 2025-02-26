@@ -9,10 +9,22 @@ from util.constants import CN, EN, FR, LANGS, N_RUNS, RAW_BOLD_SLICES, SUBS, TR
 from util.path import Path
 from util.transcript import get_aligned_transcript
 
+# LANG2MODEL = {
+#     EN: "bert-english",
+#     CN: "bert-chinese",
+#     FR: "bert-french",
+# }
+
 LANG2MODEL = {
-    EN: "bert-english",
-    CN: "bert-chinese",
-    FR: "bert-french",
+    EN: "spectral",
+    CN: "spectral",
+    FR: "spectral",
+}
+
+LANG2MODEL = {
+    EN: "bert-multi",
+    CN: "bert-multi",
+    FR: "bert-multi",
 }
 
 
@@ -69,6 +81,7 @@ def main(**kwargs):
 
                 modelname = LANG2MODEL[sub_lang]
                 bold_path.update(datatype=modelname, layer=11)  # NOTE layer
+                # bold_path.update(datatype=modelname, layer="None")  # NOTE layer
 
                 for sub in SUBS[sub_lang]:
 

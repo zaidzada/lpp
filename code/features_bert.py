@@ -33,7 +33,7 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
 
         transcript = get_aligned_transcript(lang)
         transcript.insert(0, "word_idx", transcript.index.values)
-        transcript["hftoken_nospace"] = transcript.word.apply(
+        transcript["hftoken"] = transcript.word.apply(
             lambda x: tokenizer.tokenize(str(x))
         )
         transcript = transcript.explode("hftoken", ignore_index=True)
@@ -61,6 +61,10 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
                         + [sep_token_id]
                     ]
                 )
+                # position_ids = model.embeddings.position_ids[:, : example.shape[1]]
+                # position_embs = model.embeddings.position_embeddings(position_ids)
+                # position_states = position_embs[:, -len(sentence) - 1 : -1, :]
+
                 outputs = model(input_ids=example.to(device))
                 sentence_states = [
                     state[:, -len(sentence) - 1 : -1, :]

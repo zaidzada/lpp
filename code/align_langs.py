@@ -6,23 +6,16 @@ import torch
 from simalign import SentenceAligner
 from tqdm import tqdm
 from util.constants import LANGS
-from util.transcript import get_aligned_transcripts
+from util.transcript import get_aligned_transcript
 
 
-def main(from_lang: str, to_lang: str, modelname: str, device: str, **kwargs):
-
-    from_df, to_df = get_aligned_transcripts(from_lang, to_lang)
+def align(from_lang: str, to_lang: str, aligner: SentenceAligner):
+    from_df = get_aligned_transcript(from_lang)
+    to_df = get_aligned_transcript(to_lang)
     n_sents = 1 + min(to_df.sentence_index.max(), from_df.sentence_index.max())
 
-    aligner = SentenceAligner(
-        model=modelname,
-        token_type="bpe",
-        matching_methods="m",
-        device=device,
-    )
-
     align_dict = defaultdict(list)
-    for i in tqdm(np.arange(n_sents)):
+    for i in tqdm(np.arange(n_sents), desc=f"{from_lang}→{to_lang}"):
         src_df = from_df[from_df["sentence_index"] == i]
         tgt_df = to_df[to_df["sentence_index"] == i]
 
@@ -41,12 +34,26 @@ def main(from_lang: str, to_lang: str, modelname: str, device: str, **kwargs):
         json.dump(align_dict, fp, indent=2)
 
 
+def main(modelname: str, device: str, **kwargs):
+
+    aligner = SentenceAligner(
+        model=modelname,
+        token_type="bpe",
+        matching_methods="m",
+        device=device,
+    )
+
+    for from_lang in LANGS:
+        for to_lang in LANGS:
+            if from_lang == to_lang:
+                continue
+            align(from_lang, to_lang, aligner)
+
+
 if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("-f", "--from_lang", choices=LANGS)
-    parser.add_argument("-t", "--to_lang", choices=LANGS)
     parser.add_argument("-m", "--modelname", default="bert-base-multilingual-uncased")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--force-cpu", action="store_true")

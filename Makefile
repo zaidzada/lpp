@@ -30,7 +30,8 @@ isc:
 	# python code/isc-temporal.py
 
 # NOTE run sentence_align notebook
-
+align:
+	python code/align_langs.py
 
 bert_embs:
 	python code/features_bert.py -l EN -a bert-english -m google-bert/bert-base-uncased

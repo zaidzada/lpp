@@ -7,7 +7,7 @@ from tqdm import tqdm
 from transformers import AutoModel, AutoTokenizer
 from util.constants import CN, EN, FR, LANGS, RUNS
 from util.path import Path
-from util.transcript import get_aligned_transcripts, get_transcript
+from util.transcript import get_aligned_transcript
 
 torch.set_grad_enabled(False)
 
@@ -16,6 +16,8 @@ LANG2MODEL = {
     CN: "google-bert/bert-base-chinese",
     FR: "dbmdz/bert-base-french-europeana-cased",
 }
+
+LANG2ALIAS = {EN: "bert-english", CN: "bert-chinese", FR: "bert-french"}
 
 
 def get_input_embeds(language: str, transcript: pd.DataFrame):
@@ -62,7 +64,8 @@ def align_features(transcript, language: str, reference: str, reference_features
 
 def main(model_language: str, input_language: str, device: str, **kwargs):
 
-    model_df, input_df = get_aligned_transcripts(model_language, input_language)
+    model_df = get_aligned_transcript(model_language)
+    input_df = get_aligned_transcript(input_language)
     input_embeds = get_input_embeds(input_language, input_df)
 
     model_aligned_df, aligned_embeds = align_features(
@@ -70,7 +73,7 @@ def main(model_language: str, input_language: str, device: str, **kwargs):
     )
 
     modelname = LANG2MODEL[model_language]
-    model_alias = modelname.split("/")[-1]  # TODO pass it in, do this if not.
+    model_alias = LANG2ALIAS[model_language]
 
     output_path = Path(
         root=f"mats/{model_alias}_input-{input_language}",
