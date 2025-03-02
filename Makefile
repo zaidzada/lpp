@@ -1,13 +1,15 @@
 install:
 	conda create -n lpp -c conda-forge datalad
+	pip install torch torchaudio nilearn ipykernel matplotlib himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign
+	# TODO install surfplot latest version from GitHub
+	conda install mesalib --channel conda-forge --override-channels --freeze-installed
+	# NOTE: search for vtk using `conda search vtk` and then find the build with omesa
+	conda install vtk==9.3.1=osmesa_py312hf4758c4_114 --channel conda-forge --override-channels --freeze-installed
+
+fetch:
 	datalad install https://github.com/OpenNeuroDatasets/ds003643.git
 	datalad get -d ds003643 ds003643/stimuli
 	datalad get -d ds003643 ds003643/annotation
-	pip install torch torchaudio nilearn ipykernel matplotlib himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign
-	# NOTE install surfplot latest version from GitHub
-	conda install mesalib --channel conda-forge --override-channels --freeze-installed
-	# search for vtk using `conda search vtk` and then find the build with omesa
-	conda install vtk==9.3.1=osmesa_py312hf4758c4_114 --channel conda-forge --override-channels --freeze-installed
 
 misc:
 	singularity build fmriprep-24.1.1.simg docker://nipreps/fmriprep:24.1.1
@@ -39,6 +41,10 @@ bert_embs:
 	python code/features_bert.py -l FR -a bert-french -m dbmdz/bert-base-french-europeana-cased
 	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-uncased
 
+whisper_embs:
+	# python code/features_whisper_full.py -m 'openai/whisper-tiny' -a 'whisper-tiny'
+	python code/features_whisper_full.py -m 'openai/whisper-large-v3' -a 'whisper-large' -l EN
+
 bert_embs_across:
 	python code/bert-across.py --input-language FR --model-language EN
 	python code/bert-across.py --input-language EN --model-language FR
@@ -62,6 +68,12 @@ encode_bert:
 encode_bert_multi:
 	python code/encoding.py -m "bert-multi" --layer=11
 	python code/encoding.py -m "bert-multi" --layer=0
+
+# takees 6min per subject with whisper-large
+encode_whisper:
+	sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l EN
+	sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l CN
+	sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR
 
 # re-referencing, aligns embeddings first and then trains:
 enc_across:

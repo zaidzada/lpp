@@ -242,9 +242,9 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
+    parser.add_argument("-m", "--modelname", required=True)
+    parser.add_argument("--layer", type=int, required=True)
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
-    parser.add_argument("-m", "--modelname")
-    parser.add_argument("--layer", type=int)
     parser.add_argument("-r", "--reference", choices=LANGS)
     parser.add_argument("-s", "--suffix", default="")
     parser.add_argument("--device", default="cpu")

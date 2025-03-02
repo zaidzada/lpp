@@ -23,14 +23,13 @@ def whisper(model, processor, audio_path, device, sr=16000):
     chunks = np.split(waveform, chunk_splits)
 
     states = []
-    with torch.no_grad():
-        for chunk in chunks:
-            encoder_inputs = processor.feature_extractor(
-                chunk, return_tensors="pt", sampling_rate=sr
-            )
-            input_features = encoder_inputs["input_features"].to(device)
-            outputs = model.encoder(input_features=input_features)
-            states.append(outputs.last_hidden_state)
+    for chunk in chunks:
+        encoder_inputs = processor.feature_extractor(
+            chunk, return_tensors="pt", sampling_rate=sr
+        )
+        input_features = encoder_inputs["input_features"].to(device)
+        outputs = model.encoder(input_features=input_features)
+        states.append(outputs.last_hidden_state)
     states = torch.concat(states)
     states = states.reshape(-1, states.shape[-1])
     states = states.numpy(force=True)
