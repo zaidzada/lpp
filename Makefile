@@ -10,6 +10,7 @@ fetch:
 	datalad install https://github.com/OpenNeuroDatasets/ds003643.git
 	datalad get -d ds003643 ds003643/stimuli
 	datalad get -d ds003643 ds003643/annotation
+	datalad get -d ds003643 ds003643/derivatives
 
 misc:
 	singularity build fmriprep-24.1.1.simg docker://nipreps/fmriprep:24.1.1
@@ -71,9 +72,10 @@ encode_bert_multi:
 
 # takees 6min per subject with whisper-large
 encode_whisper:
-	sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l EN
-	sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l CN
-	sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR
+	sbatch --job-name=enc --mem=8G --time=03:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR CN EN
+	# sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l EN
+	# sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l CN
+	# sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR
 
 # re-referencing, aligns embeddings first and then trains:
 enc_across:
