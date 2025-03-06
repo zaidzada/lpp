@@ -152,8 +152,8 @@ class Path(object):
         if len(dir_parts) == 3:
             root = dir_parts[0]
             datatype = dir_parts[2]
-        else:
-            print("WARN: unknown number of parts", len(dir_parts))
+        # else:
+        #     print("WARN: unknown number of parts", len(dir_parts))
 
         return Path(**parts, root=root, datatype=datatype, suffix=suffix, ext=ext)
 

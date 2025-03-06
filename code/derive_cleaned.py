@@ -5,7 +5,7 @@ import warnings
 
 import nibabel as nib
 import numpy as np
-from nilearn import signal
+from nilearn import maskers, signal
 from nilearn.glm.first_level import glover_hrf
 from tqdm import tqdm
 from util.constants import (
@@ -32,13 +32,51 @@ model = {
 
 def clean(bold_filepath: str, extra_confounds: np.ndarray) -> np.ndarray:
 
-    confound_path = bold_filepath.copy()
-    del confound_path["space"], confound_path["hemi"]
-    confound_path.update(desc="confounds", suffix="timeseries", ext="tsv")
+    confound_path = Path(
+        root="derivatives/fmriprep",
+        datatype="func",
+        sub=bold_filepath["sub"],
+        task=bold_filepath["task"],
+        run=bold_filepath["run"],
+        desc="confounds",
+        suffix="timeseries",
+        ext="tsv",
+    )
 
     confounds = get_confounds(confound_path, model)
     confounds = confounds.to_numpy()
     confounds = np.hstack((confounds, extra_confounds))
+
+    # return clean_gifti(bold_filepath, confounds)
+    return clean_nifti(bold_filepath, confounds)
+
+
+def clean_nifti(bold_filepath: str, confounds: np.ndarray) -> np.ndarray:
+
+    mask_path = Path(
+        root="derivatives/fmriprep",
+        datatype="func",
+        sub=bold_filepath["sub"],
+        task=bold_filepath["task"],
+        run=bold_filepath["run"],
+        space=bold_filepath["space"],
+        desc="brain",
+        suffix="mask",
+        ext="nii.gz",
+    )
+
+    masker = maskers.NiftiMasker(
+        mask_img=mask_path,
+        standardize="zscore_sample",
+        standardize_confounds=True,
+        detrend=True,
+        t_r=TR,
+    )
+    bold_new = masker.fit_transform(bold_filepath, confounds=confounds)
+    return bold_new
+
+
+def clean_gifti(bold_filepath: str, confounds: np.ndarray) -> np.ndarray:
 
     bold_gii = nib.load(bold_filepath)
     bold = bold_gii.agg_data()
@@ -63,8 +101,6 @@ def get_language_confounds(language: str, run: int) -> np.ndarray:
     transcript_df["TR"] = transcript_df.onset.divide(TR).apply(np.floor).apply(int)
     section_df = transcript_df[transcript_df["section"] == run + 1]
     word_rate = section_df.groupby("TR")["word"].count().to_numpy()
-
-    # TODO picture in first run?
 
     hrf = glover_hrf(TR, oversampling=1)
     hrf_word_rate = np.convolve(word_rate, hrf, mode="full")
@@ -94,6 +130,17 @@ def main(root: str, languages: list[str], hemi: str, overwrite: bool, **kwargs):
         ext=".func.gii",
     )
 
+    bold_path = Path(
+        root=root,
+        sub="",
+        task="",
+        run="",
+        space="MNI152NLin2009cAsym",
+        desc="denoised",
+        suffix="bold",
+        ext=".nii.gz",
+    )
+
     for language in tqdm(languages):
         for run in tqdm(np.arange(N_RUNS), leave=False):
 
@@ -104,20 +151,25 @@ def main(root: str, languages: list[str], hemi: str, overwrite: bool, **kwargs):
                 bold_path.update(sub=sub, run=sub_run_id, task=f"lpp{language}")
 
                 output_path = bold_path.copy()
-                output_path.update(root="derivatives/cleaned")
+                output_path.update(
+                    root=f"{root}/derivatives/cleaned",
+                    datatype="func",
+                    desc="cleaned",
+                    ext="npy",
+                )
                 output_path.mkdirs()
 
-                breakpoint()
                 if not output_path.isfile() or overwrite:
-                    clean_gii = clean(bold_path, extra_confounds=extra_confounds)
-                    nib.save(clean_gii, output_path)
+                    clean_bold = clean(bold_path, extra_confounds=extra_confounds)
+                    # nib.save(clean_bold, output_path)
+                    np.save(output_path, clean_bold)
 
 
 if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    parser.add_argument("--root", type=str, default="derivatives/fmriprep")
+    parser.add_argument("-r", "--root", required=True)
     parser.add_argument("-l", "--languages", nargs="+", default=LANGS)
     parser.add_argument("-e", "--hemi", type=str, default="L")
     parser.add_argument("-w", "--overwrite", action="store_true")

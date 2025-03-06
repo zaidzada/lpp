@@ -11,26 +11,37 @@ fetch:
 	datalad get -d ds003643 ds003643/stimuli
 	datalad get -d ds003643 ds003643/annotation
 	datalad get -d ds003643 ds003643/derivatives
+	# rsync -av zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/tedana-warped  derivatives/
+	# rsync -av -n --include='*/' --include="*space-MNI152NLin2009cAsym_desc-brain_mask.nii.gz" --exclude="*" zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/fmriprep  derivatives/
 
 misc:
 	singularity build fmriprep-24.1.1.simg docker://nipreps/fmriprep:24.1.1
 	singularity build mriqc-24.0.2.simg docker://nipreps/mriqc:23.0.2
 
+# takes 2:30 hrs
 clean:
-	# takes 2:30 hrs
-	python code/derive_cleaned.py
+	# python code/derive_cleaned.py --space fsaverage6 --root ds003643/derivatives/fmriprep
+	python code/derive_cleaned.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/tedana 
 
+# takes 0:30 hrs
 atlas:
-	# takes 0:30 hrs
-	python code/derive_atlas.py
+	# python code/derive_atlas.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
+	python code/derive_atlas.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
+	# python code/derive_atlas.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/cleaned
 
 groups:
-	python code/derive_groups.py
-	python code/derive_groups.py --root=derivatives/cleaned --space=fsaverage6
+	# python code/derive_groups.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	# python code/derive_groups.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
+	python code/derive_groups.py --space MNIColin27 --root ds003643/derivatives/afni
+	# python code/derive_groups.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
+	# python code/derive_groups.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled
 
 isc:
-	python code/isc-sentence.py
-	# python code/isc-temporal.py
+	# python code/isc-temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	# python code/isc-temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled
+	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni
+	# python code/isc-sentence.py
+	python code/isc-temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
 
 # NOTE run sentence_align notebook
 align:
