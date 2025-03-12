@@ -79,8 +79,8 @@ def main(
                 datatype=f"{modelname}{suffix}",
                 ext="npz",
             )
-            if output_path.isfile():
-                continue
+            # if output_path.isfile():
+            #     continue
 
             X = np.hstack((enc_features, dec_features))
             Y = get_sub_bold(sub, lang)
@@ -129,7 +129,6 @@ def main(
             result["cv_scores"] = np.stack(results["cv_scores"])
 
             # save
-
             output_path.mkdirs()
             np.savez(output_path, **result)
 

@@ -1,6 +1,6 @@
 install:
 	conda create -n lpp -c conda-forge datalad
-	pip install torch torchaudio nilearn ipykernel matplotlib himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign
+	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps
 	# TODO install surfplot latest version from GitHub
 	conda install mesalib --channel conda-forge --override-channels --freeze-installed
 	# NOTE: search for vtk using `conda search vtk` and then find the build with omesa
@@ -11,42 +11,83 @@ fetch:
 	datalad get -d ds003643 ds003643/stimuli
 	datalad get -d ds003643 ds003643/annotation
 	datalad get -d ds003643 ds003643/derivatives
-	# rsync -av zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/tedana-warped  derivatives/
+	# rsync -av 'zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/sub-CN021'  ds003643/derivatives/
+	# rsync -av zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/tedana-warped/  ds003643/derivatives/fmriprep/derivatives/tedana/
 	# rsync -av -n --include='*/' --include="*space-MNI152NLin2009cAsym_desc-brain_mask.nii.gz" --exclude="*" zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/fmriprep  derivatives/
 
-misc:
-	singularity build fmriprep-24.1.1.simg docker://nipreps/fmriprep:24.1.1
-	singularity build mriqc-24.0.2.simg docker://nipreps/mriqc:23.0.2
+# confound regression
+# ---------------------
+clean_fs:
+	# takes 2:30 hrs
+	python code/derive_cleaned.py --space fsaverage6 --root ds003643/derivatives/fmriprep
 
-# takes 2:30 hrs
-clean:
-	# python code/derive_cleaned.py --space fsaverage6 --root ds003643/derivatives/fmriprep
-	python code/derive_cleaned.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/tedana 
+clean_mni:
+	python code/derive_cleaned.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep
 
-# takes 0:30 hrs
-atlas:
-	# python code/derive_atlas.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
+
+# downsample to an atlas
+# ---------------------
+atlas_fs:
+	python code/derive_atlas.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
+
+atlas_ted:
 	python code/derive_atlas.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
-	# python code/derive_atlas.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/cleaned
 
-groups:
-	# python code/derive_groups.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
-	# python code/derive_groups.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
-	python code/derive_groups.py --space MNIColin27 --root ds003643/derivatives/afni
-	# python code/derive_groups.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
-	# python code/derive_groups.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled
+atlas_afni:
+	python code/derive_atlas.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	# sbatch --job-name=dsp --mem=8G --time=02:35:00 code/slurm.sh -- code/derive_atlas.py --space MNIColin27 --root ds003643/derivatives/afni -l EN
+	# sbatch --job-name=dsp --mem=8G --time=02:00:00 code/slurm.sh -- code/derive_atlas.py --space MNIColin27 --root ds003643/derivatives/afni -l CN
+	# sbatch --job-name=dsp --mem=8G --time=02:00:00 code/slurm.sh -- code/derive_atlas.py --space MNIColin27 --root ds003643/derivatives/afni -l FR
 
-isc:
-	# python code/isc-temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
-	# python code/isc-temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled
-	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni
-	# python code/isc-sentence.py
+
+# make groups
+# -----------
+group_fs:
+	python code/derive_groups.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
+	python code/derive_groups.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled --numpy
+
+group_afni:
+	python code/derive_groups.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/derive_groups.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --numpy
+
+group_ted:
+	python code/derive_groups.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
+	python code/derive_groups.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled
+
+
+# calc ISC
+# -----------
+isc_fs:
 	python code/isc-temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
+	python code/isc-temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
 
-# NOTE run sentence_align notebook
+isc_afni:
+	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni
+	python code/isc-temporal.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled
+	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --numpy
+
+isc_ted:
+	python code/isc-temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
+	python code/isc-temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled --numpy
+
+isc_sentence:
+	python code/isc-sentence.py --space MNIColin27native --desc preproc --root ds003643/derivatives/afni --numpy  # numpy for group
+	python code/isc-sentence.py --space MNIColin27 --desc schaefer1k --root ds003643/derivatives/afni/derivatives/downsampled --numpy
+	python code/isc-sentence.py --space schaefer1k --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+
+
+# align langs
+# -----------
 align:
+	# NOTE run sentence_align notebook
 	python code/align_langs.py
+	python code/align_langs.py -f EN -t FR
+	python code/align_langs.py -f FR -t EN
 
+
+# feature and embedding extraction
+# --------------------------------
 bert_embs:
 	python code/features_bert.py -l EN -a bert-english -m google-bert/bert-base-uncased
 	python code/features_bert.py -l CN -a bert-chinese -m google-bert/bert-base-chinese
@@ -54,48 +95,59 @@ bert_embs:
 	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-uncased
 
 whisper_embs:
-	# python code/features_whisper_full.py -m 'openai/whisper-tiny' -a 'whisper-tiny'
-	python code/features_whisper_full.py -m 'openai/whisper-large-v3' -a 'whisper-large' -l EN
+	python code/features_whisper_full.py -m 'openai/whisper-large-v3' -a 'whisper-large'
+
+seamless:
+	python code/features_seamless.py -m facebook/seamless-m4t-v2-large -a seamless-large
+	python code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l EN
+	python code/encoding_banded.py -m seamless-large --layer=12 -l EN
 
 bert_embs_across:
 	python code/bert-across.py --input-language FR --model-language EN
 	python code/bert-across.py --input-language EN --model-language FR
 
-align_langs:
-	python code/align_langs.py -f EN -t FR
-	python code/align_langs.py -f FR -t EN
 
-encode_audio:
-	python code/encoding.py -m "spectral"
-	# python code/encoding.py -m "whisper-large-v3"
+# encoding
+# --------------------------------
+encode_spectral:
+	python code/encoding.py -m spectral --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	python code/encoding.py -m spectral --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
+	python code/encoding.py -m spectral --space MNIColin27native --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
+
+encode_spectral_afni:
+	python code/encoding.py -m spectral --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 encode_bert:
-	python code/encoding.py -m "bert-english" -l EN --layer=11
-	python code/encoding.py -m "bert-chinese" -l CN --layer=11
-	python code/encoding.py -m "bert-french" -l FR --layer=11
-	python code/encoding.py -m "bert-english" -l EN --layer=0
-	python code/encoding.py -m "bert-chinese" -l CN --layer=0
-	python code/encoding.py -m "bert-french" -l FR --layer=0
+	python code/encoding.py -m bert-english -l EN --layer=11 --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	python code/encoding.py -m bert-chinese -l CN --layer=11 --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	python code/encoding.py -m bert-french -l FR --layer=11 --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	python code/encoding.py -m bert-english -l EN --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
+	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
+	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
+
+encode_bert_afni:
+	python code/encoding.py -m bert-english -l EN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 encode_bert_multi:
-	python code/encoding.py -m "bert-multi" --layer=11
-	python code/encoding.py -m "bert-multi" --layer=0
+	python code/encoding.py -m "bert-multi" --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -l EN
 
+
+# encoding multiple feature spaces
+# --------------------------------
 # takees 6min per subject with whisper-large
 encode_whisper:
-	sbatch --job-name=enc --mem=8G --time=03:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR CN EN
-	# sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l EN
-	# sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l CN
-	# sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR
+	sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l EN
+	sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l CN
+	sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR
 
-# re-referencing, aligns embeddings first and then trains:
-enc_across:
-	python code/encoding.py -m "bert-base-french-europeana-cased" -r FR -l EN --layer=0
-	python code/encoding.py -m "bert-base-french-europeana-cased" -r FR -l EN --layer=11
+encode_seamless:
+	sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-large --layer=12 -l EN
+	sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-large --layer=12 -l CN
+	sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-large --layer=12 -l FR
+	# sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l EN
+	# sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l CN
+	# sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l FR
 
-	python code/encoding.py -m "bert-base-uncased" -r EN -l FR --layer=0
-	python code/encoding.py -m "bert-base-uncased" -r EN -l FR --layer=11
-
-enc_across_mbert:
-	python code/encoding.py -m "bert-base-multilingual-uncased" -r FR -l EN --suffix _fr --layer=11
-	python code/encoding.py -m "bert-base-multilingual-uncased" -r EN -l FR --suffix _en --layer=11
+# tplnew = image.resample_to_img("mats/tpl-MNIColin27_desc-brain_mask.nii.gz", bold_path, interpolation="nearest", copy_header=True, force_resample=False)

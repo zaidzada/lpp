@@ -12,6 +12,8 @@ from himalaya.backend import set_backend
 from himalaya.kernel_ridge import KernelRidgeCV
 from himalaya.ridge import RidgeCV
 from himalaya.scoring import correlation_score
+from nilearn.maskers import NiftiMasker
+from scipy.stats import zscore
 from sklearn.model_selection import KFold, LeaveOneGroupOut
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -27,6 +29,7 @@ from util.constants import (
     TRIAL_TRS,
 )
 from util.path import Path
+from util.subject import get_bold_path, load_bold
 from util.transcript import get_transcript
 from voxelwise_tutorials.delayer import Delayer
 
@@ -34,28 +37,30 @@ warnings.filterwarnings("ignore", category=FutureWarning)
 torch.set_grad_enabled(False)
 
 
-def get_sub_bold(sub: str, lang: str, hemi: str = "L") -> np.ndarray:
+def get_sub_bold(sub: str, lang: str, space: str, **kwargs) -> np.ndarray:
 
-    bold_path = Path(
-        root="derivatives/downsampled",
-        datatype="func",
-        sub=sub,
-        task=f"lpp{lang}",
-        run="00",
-        hemi=hemi,
-        space="schaefer1k",
-        suffix="bold",
-        ext=".func.gii",
-    )
+    bold_path = get_bold_path(space=space, **kwargs)
+    bold_path.update(sub=sub, task=f"lpp{lang}")
+
+    # temporary fix
+    if space.startswith("fs"):
+        bold_path.update(space="schaefer1k")
 
     bold = []
     for run in range(N_RUNS):
         sub_run = SUB_TO_RUN[sub][run]
         bold_path.update(run=sub_run)
-        data = nib.load(bold_path).agg_data()
-        data = data[RAW_BOLD_SLICES[lang]]
+        data = load_bold(bold_path)
+        if space.startswith("fs"):  # NOTE
+            data = data[RAW_BOLD_SLICES[lang]]
+        elif space.startswith("MNIColin"):
+            data = zscore(data, axis=-1)
         bold.append(data)
-    return np.vstack(bold)
+    if space.startswith("MNI"):
+        bold = np.concatenate(bold, axis=-1)
+    else:
+        bold = np.vstack(bold)
+    return bold
 
 
 def get_whisper_features(lang: str, modelname: str, **kwargs) -> np.ndarray:
@@ -69,9 +74,14 @@ def get_whisper_features(lang: str, modelname: str, **kwargs) -> np.ndarray:
         n_features = len(feature)
 
         if n_features > n_trs:
-            feature = feature[:n_trs]
+            tr_feature = feature[:n_trs]
+        elif n_features < n_trs:
+            tr_feature = np.zeros((n_trs, feature.shape[-1]), dtype=feature.dtype)
+            tr_feature[:n_features] = feature
+        else:
+            tr_feature = feature
 
-        features.append(feature)
+        features.append(tr_feature)
 
     features = np.vstack(features)
     return features
@@ -164,6 +174,7 @@ def rereference_features(language: str, reference: str, reference_features):
 def main(
     language: list[str],
     modelname: str,
+    space: str,
     layer: int,
     reference: str,
     alphas: list[float],
@@ -174,6 +185,13 @@ def main(
 
     if device == "cuda":
         set_backend("torch_cuda")
+
+    masker = NiftiMasker(
+        mask_img="mats/tpl-MNIColin27native_desc-brain_mask.nii.gz"
+    ).fit()
+    affine = nib.load(
+        masker.mask_img
+    ).affine  # TODO RIGHT???? seemed to work for , not sure its needed anyways
 
     if reference is not None:
         reference_features = get_transcript_features(
@@ -194,7 +212,11 @@ def main(
         for sub in tqdm(SUBS[lang], desc="sub ", leave=False):
 
             X = features
-            Y = get_sub_bold(sub, lang)
+            Y = get_sub_bold(sub, lang, space, **kwargs)
+
+            # for volumetric data
+            Y = masker.transform(nib.Nifti1Image(Y, affine))
+            Y = Y.astype(np.float32)
 
             # Prepare model
             delays = [1, 2, 3, 4]
@@ -228,7 +250,7 @@ def main(
 
             # save
             output_path = Path(
-                root="results/encoding",
+                root=f"results/encoding/{space}",
                 sub=sub,
                 layer=str(layer),
                 datatype=f"{modelname}{suffix}",
@@ -242,11 +264,16 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
+    parser.add_argument("--root", required=True)
+    parser.add_argument("-p", "--space", required=True)
     parser.add_argument("-m", "--modelname", required=True)
-    parser.add_argument("--layer", type=int, required=True)
+    parser.add_argument("--layer", type=int)  # , required=True) only if decoder
+    parser.add_argument("--desc", type=str)
+    parser.add_argument("--hemi", type=str)
+    parser.add_argument("--numpy", action="store_true")
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("-r", "--reference", choices=LANGS)
-    parser.add_argument("-s", "--suffix", default="")
+    parser.add_argument("--suffix", default="")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--force-cpu", action="store_true")
     parser.add_argument("--alphas", default=np.logspace(0, 19, 20))

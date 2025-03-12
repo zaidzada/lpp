@@ -1,5 +1,4 @@
-"""Spatially downsample surface data to atlas parcels.
-"""
+"""Spatially downsample surface data to atlas parcels."""
 
 from os import path
 
@@ -50,83 +49,55 @@ def schaefer(
     return local_files
 
 
-def main_nifti(root: str, space: str, **kwargs):
+def main_nifti(root: str, languages: list[str], space: str, overwrite: bool, **kwargs):
     files = schaefer(space="MNI152")
     atlas_label_img = files[0]
 
     bold_path = Path(
         root=root,
-        # datatype="func",
-        sub="",
-        task="",
-        run="",
-        space=space,
-        desc="cleaned",
-        suffix="bold",
-        ext=".npy",
-    )
-
-    brain_mask_path = Path(
-        root="ds003643/derivatives/fmriprep",
         datatype="func",
         sub="",
         task="",
         run="",
         space=space,
-        desc="brain",
-        suffix="mask",
-        ext="nii.gz",
+        desc="preproc",
+        suffix="bold",
+        ext=".nii.gz",
     )
 
-    bold_path.update(desc="denoised", ext=".nii.gz")
+    mask_img = nib.load(f"mats/tpl-{space}_desc-brain_mask.nii.gz")
+    existing_files = 0
 
-    for language in tqdm(LANGS):
+    for language in tqdm(languages):
         for run in tqdm(np.arange(N_RUNS), leave=False):
             for sub in tqdm(SUBS[language], leave=False):
-
                 sub_run_id = SUB_TO_RUN[sub][run]
                 bold_path.update(sub=sub, run=sub_run_id, task=f"lpp{language}")
-                brain_mask_path.update(sub=sub, run=sub_run_id, task=f"lpp{language}")
-
-                # resample atlas to data
-                brain_mask = image.load_img(brain_mask_path)
-                label_img = image.resample_img(
-                    atlas_label_img,
-                    interpolation="nearest",
-                    target_shape=brain_mask.shape[:3],
-                    target_affine=brain_mask.affine,
-                    copy_header=True,
-                    force_resample=False,
-                )
-                label_data = label_img.get_fdata()
-
-                # get subject data
-                masker = maskers.NiftiMasker(
-                    mask_img=brain_mask,
-                    standardize=None,
-                    detrend=False,
-                    t_r=TR,
-                ).fit()
-                # sub_flat_data = np.load(bold_path)
-                # sub_img = masker.inverse_transform(sub_flat_data)
-                sub_img = nib.load(bold_path)
-                sub_data = sub_img.get_fdata()
-
-                n_trs = sub_data.shape[-1]
-                parcel_data = np.zeros((n_trs, 1000), dtype=sub_data.dtype)
-                for i in range(1, 1001):
-                    parcel_mask = label_data == i
-                    parcel_data[:, i - 1] = sub_data[parcel_mask].mean(0)
 
                 output_path = bold_path.copy()
                 output_path.update(
-                    root=f"{root}/derivatives/downsampled", desc="schaefer1k"
+                    root=f"{root}/derivatives/downsampled", desc="schaefer1k", ext="npy"
                 )
+                if output_path.isfile() and not overwrite:
+                    existing_files += 1
+                    continue
+
+                # resample atlas to data
+                masker = maskers.NiftiLabelsMasker(
+                    atlas_label_img,
+                    mask_img=mask_img,
+                    resampling_target="data",
+                )
+                parcel_data = masker.fit_transform(bold_path)
+
                 output_path.mkdirs()
                 np.save(output_path, parcel_data)
 
+    if existing_files > 0 and not overwrite:
+        print(existing_files, "existing files were not overwritten")
 
-def main(root: str, language: list[str], hemi: str, space: str, **kwargs):
+
+def main_gifti(root: str, language: list[str], hemi: str, space: str, **kwargs):
 
     files = schaefer()
     lh_labels, _, lh_names = nib.freesurfer.io.read_annot(files[0])
@@ -186,14 +157,26 @@ def main(root: str, language: list[str], hemi: str, space: str, **kwargs):
                 nib.save(clean_gii, output_path)
 
 
+def main(space: str, **kwargs):
+    if space.startswith("fs"):
+        main_gifti(space=space, **kwargs)
+    elif space.startswith("MNI"):
+        main_nifti(space=space, **kwargs)
+    else:
+        raise ValueError(f"Unknown space: {space}")
+
+
 if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
     parser.add_argument("--root", type=str, required=True)
+    parser.add_argument("-p", "--space", required=True)
     parser.add_argument("-l", "--languages", nargs="+", default=LANGS)
-    parser.add_argument("-p", "--space", type=str, default="fsaverage6")
+    parser.add_argument("-d", "--desc")
     parser.add_argument("-e", "--hemi", type=str, default="L")
+    parser.add_argument("-n", "--numpy", action="store_true")
+    parser.add_argument("-w", "--overwrite", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")
 
-    main_nifti(**vars(parser.parse_args()))
+    main(**vars(parser.parse_args()))

@@ -1,5 +1,4 @@
-"""Extract speech embeddings from Whisper's encoder.
-"""
+"""Extract speech embeddings from Whisper's encoder."""
 
 import numpy as np
 import pandas as pd
@@ -69,7 +68,7 @@ def whisper(
 
         # get decoder states
         sentence_states = [
-            state[:, -len(sentence_input_ids) - 1 : -1, :]
+            state[:, -len(sentence_input_ids) :, :]
             for state in outputs["decoder_hidden_states"]
         ]
         decoder_states.append(torch.vstack(sentence_states).numpy(force=True))

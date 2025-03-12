@@ -1,5 +1,4 @@
-"""Run confound regression
-"""
+"""Run confound regression"""
 
 import warnings
 
@@ -47,8 +46,10 @@ def clean(bold_filepath: str, extra_confounds: np.ndarray) -> np.ndarray:
     confounds = confounds.to_numpy()
     confounds = np.hstack((confounds, extra_confounds))
 
-    # return clean_gifti(bold_filepath, confounds)
-    return clean_nifti(bold_filepath, confounds)
+    if bold_filepath["space"].startswith("fs"):
+        return clean_gifti(bold_filepath, confounds)
+    else:
+        return clean_nifti(bold_filepath, confounds)
 
 
 def clean_nifti(bold_filepath: str, confounds: np.ndarray) -> np.ndarray:
@@ -73,6 +74,7 @@ def clean_nifti(bold_filepath: str, confounds: np.ndarray) -> np.ndarray:
         t_r=TR,
     )
     bold_new = masker.fit_transform(bold_filepath, confounds=confounds)
+    # TODO make an image
     return bold_new
 
 
@@ -116,7 +118,15 @@ def get_language_confounds(language: str, run: int) -> np.ndarray:
     return confounds
 
 
-def main(root: str, languages: list[str], hemi: str, overwrite: bool, **kwargs):
+def main(
+    root: str, languages: list[str], space: str, hemi: str, overwrite: bool, **kwargs
+):
+
+    ext = ".func.gii" if space.startswith("fs") else ".nii.gz"
+
+    # TODO handle both
+    # sub-CN001_task-lppCN_run-04_hemi-L_space-fsaverage6_bold.func.gii
+    # sub-CN001_task-lppCN_run-09_space-MNI152NLin2009cAsym_desc-preproc_bold.nii.gz
 
     bold_path = Path(
         root=root,
@@ -161,8 +171,7 @@ def main(root: str, languages: list[str], hemi: str, overwrite: bool, **kwargs):
 
                 if not output_path.isfile() or overwrite:
                     clean_bold = clean(bold_path, extra_confounds=extra_confounds)
-                    # nib.save(clean_bold, output_path)
-                    np.save(output_path, clean_bold)
+                    nib.save(clean_bold, output_path)
 
 
 if __name__ == "__main__":
