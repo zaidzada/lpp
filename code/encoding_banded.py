@@ -3,6 +3,7 @@
 import warnings
 from collections import defaultdict
 
+import nibabel as nib
 import numpy as np
 import pandas as pd
 import torch
@@ -10,6 +11,7 @@ from encoding import downsample_features, get_sub_bold
 from himalaya.backend import set_backend
 from himalaya.kernel_ridge import ColumnKernelizer, Kernelizer, MultipleKernelRidgeCV
 from himalaya.scoring import correlation_score_split
+from nilearn.maskers import NiftiMasker
 from sklearn.model_selection import LeaveOneGroupOut, PredefinedSplit
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
@@ -51,6 +53,7 @@ def get_features(lang: str, modelname: str, layer: int, **kwargs) -> np.ndarray:
 def main(
     language: list[str],
     modelname: str,
+    space: str,
     layer: int,
     alphas: list[float],
     suffix: str,
@@ -60,12 +63,19 @@ def main(
 
     if device == "cuda":
         set_backend("torch_cuda")
+    masker = NiftiMasker(
+        mask_img="mats/tpl-MNIColin27native_desc-brain_mask.nii.gz"
+    ).fit()
+    affine = nib.load(masker.mask_img).affine
 
     for lang in tqdm(language, desc="lang"):
 
         enc_features, dec_features = get_features(lang, modelname, layer=layer)
         feature_names = ("encoder", "decoder")
-        slices = [slice(0, enc_features.shape[1]), slice(enc_features.shape[1], None)]
+        slices = [
+            slice(0, enc_features.shape[1]),
+            slice(enc_features.shape[1], enc_features.shape[1] + dec_features.shape[1]),
+        ]
 
         lang_runs = TRIAL_TRS[lang]
         run_ids = np.repeat(np.arange(N_RUNS), lang_runs)
@@ -83,7 +93,10 @@ def main(
             #     continue
 
             X = np.hstack((enc_features, dec_features))
-            Y = get_sub_bold(sub, lang)
+            Y = get_sub_bold(sub, lang, space, **kwargs)
+            # for volumetric data
+            Y = masker.transform(nib.Nifti1Image(Y, affine))
+            Y = Y.astype(np.float32)
 
             # Prepare model
             delays = [1, 2, 3, 4]
@@ -115,9 +128,12 @@ def main(
                 X_train, X_test = X[train_index], X[test_index]
                 Y_train, Y_test = Y[train_index], Y[test_index]
 
-                pipeline["multiplekernelridgecv"].cv = PredefinedSplit(
-                    run_ids[train_index]
-                )
+                # for MNIColinNative
+                # 9 runs = 1 s per iteration = 100 s * 9 = ~15 min / sub
+                # 3 runs = 1 s per iteration = 60  s * 9 = 9 min / sub
+                # 2 runs = 1 s per iteration = 50  s * 9 = 7.5 min / sub
+                inner_cv = PredefinedSplit(run_ids[train_index] % 2)
+                pipeline["multiplekernelridgecv"].cv = inner_cv
                 pipeline.fit(X_train, Y_train)
 
                 Y_preds = pipeline.predict(X_test, split=True)
@@ -137,10 +153,15 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
+    parser.add_argument("--root", required=True)
+    parser.add_argument("-p", "--space", required=True)
     parser.add_argument("-m", "--modelname", required=True)
     parser.add_argument("--layer", type=int, required=True)
+    parser.add_argument("--desc", type=str)
+    parser.add_argument("--hemi", type=str)
+    parser.add_argument("--numpy", action="store_true")
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
-    parser.add_argument("-s", "--suffix", default="")
+    parser.add_argument("--suffix", default="")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--force-cpu", action="store_true")
     parser.add_argument("--alphas", default=np.logspace(0, 19, 20))

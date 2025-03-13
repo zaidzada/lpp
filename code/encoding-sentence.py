@@ -1,80 +1,89 @@
-"""Compute encoding generalization across languages.
-"""
+"""Compute encoding generalization across languages."""
 
-import nibabel as nib
 import numpy as np
 from himalaya.scoring import correlation_score
+from nilearn.maskers import NiftiMasker
 from tqdm import tqdm
 from util.constants import CN, EN, FR, LANGS, N_RUNS, RAW_BOLD_SLICES, SUBS, TR
 from util.path import Path
+from util.signal import phase_randomize
+from util.subject import get_bold_path, load_bold
 from util.transcript import get_aligned_transcript
 
+LANG2MODEL = {
+    EN: "bert-english",
+    CN: "bert-chinese",
+    FR: "bert-french",
+}
+
 # LANG2MODEL = {
-#     EN: "bert-english",
-#     CN: "bert-chinese",
-#     FR: "bert-french",
+#     EN: "spectral",
+#     CN: "spectral",
+#     FR: "spectral",
 # }
 
-LANG2MODEL = {
-    EN: "spectral",
-    CN: "spectral",
-    FR: "spectral",
-}
-
-LANG2MODEL = {
-    EN: "bert-multi",
-    CN: "bert-multi",
-    FR: "bert-multi",
-}
+# LANG2MODEL = {
+#     EN: "bert-multi",
+#     CN: "bert-multi",
+#     FR: "bert-multi",
+# }
 
 
-def main(**kwargs):
+def main(root: str, language: list[str], space: str, **kwargs):
 
-    bold_path = Path(
-        root="results/encoding",
-        datatype="",
-        sub="*",
-        layer="",
-        ext=".npz",
-    )
+    run_max_sentence = [None, 298, 506, None, None, 1069, 1274, 1439, None]
 
-    group_path = Path(
-        root="derivatives/grouped",
-        datatype="func",
-        sub="group",
-        task="",
-        run="",
-        hemi="L",
-        space="schaefer1k",
-        suffix="bold",
-        ext=".func.gii",
-    )
+    bold_path = Path(root=f"results/encoding/{space}", sub="", layer="", ext="npz")
+
+    group_path = get_bold_path(root, space, **kwargs)
+    group_path.update(root=f"{root}/derivatives/grouped", sub="group", ext="npy")
+
+    masker = None
+    if space.startswith("MNI"):
+        mask_path = "mats/tpl-MNIColin27native_desc-brain_mask.nii.gz"
+        # mask_path = load_mni152_brain_mask()
+        masker = NiftiMasker(mask_path).fit()
 
     for run in tqdm(np.arange(N_RUNS), desc="run "):
-        for group_lang in LANGS:
+        for group_lang in tqdm(language, leave=False):
             group_path.update(
                 sub=f"group{group_lang}", task=f"lpp{group_lang}", run=f"{run + 1:02d}"
             )
-            group_data = nib.load(group_path).agg_data()
-            group_data = group_data[RAW_BOLD_SLICES[group_lang]]
+            if masker is not None and not kwargs.get("numpy", False):
+                group_data = masker.transform(group_path)
+            else:
+                group_data = load_bold(group_path)
+            group_data = phase_randomize(group_data)
 
             group_df = get_aligned_transcript(group_lang)
+            group_df["onset"] += 6  # to account for HRF
             group_df["TR"] = group_df.onset.divide(TR).apply(np.floor).apply(int)
+            group_run_df = group_df[group_df.section == run + 1]
+            if run_max_sent := run_max_sentence[run]:
+                group_run_df = group_run_df[
+                    group_run_df["sentence_index"] <= run_max_sent
+                ]
+
             section_indices = (
-                group_df[group_df.section == run + 1]
-                .groupby("sentence_index")["TR"]
+                group_run_df.groupby("sentence_index")["TR"]
                 .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
                 .tolist()
             )
             parts = [group_data[slc] for slc in section_indices]
             sentence_group_data = np.stack([p.mean(0) for p in parts])
 
-            for sub_lang in LANGS:
+            for sub_lang in tqdm(LANGS, leave=False):
                 sub_df = get_aligned_transcript(sub_lang)
+                sub_df["onset"] += 6  # to account for HRF
                 sub_df["TR"] = sub_df.onset.divide(TR).apply(np.floor).apply(int)
+                sub_run_df = sub_df[sub_df.section == run + 1]
+                if run_max_sent := run_max_sentence[run]:
+                    sub_run_df = sub_run_df[
+                        sub_run_df["sentence_index"] <= run_max_sent
+                    ]
+
                 section_indices = (
-                    sub_df[sub_df.section == run + 1]
-                    .groupby("sentence_index")["TR"]
+                    sub_run_df.groupby("sentence_index")["TR"]
                     .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
                     .tolist()
                 )
@@ -84,7 +93,6 @@ def main(**kwargs):
                 # bold_path.update(datatype=modelname, layer="None")  # NOTE layer
 
                 for sub in SUBS[sub_lang]:
-
                     bold_path.update(sub=sub)
                     predictions = np.load(bold_path, mmap_mode="r")
                     sub_data = predictions[f"preds_run-{run}"]
@@ -92,15 +100,12 @@ def main(**kwargs):
                     sub_parts = [sub_data[slc] for slc in section_indices]
                     sentence_sub_data = np.stack([p.mean(0) for p in sub_parts])
 
-                    if len(sentence_group_data) != len(sentence_sub_data):
-                        breakpoint()
-
                     scores = correlation_score(sentence_group_data, sentence_sub_data)
 
                     output_path = bold_path.copy()
                     del output_path["layer"]
                     output_path.update(
-                        root="results/enc-sentence",
+                        root="results/enc-sentence-shuffle",
                         run=f"{run:02d}",
                         group=group_lang,
                         suffix="encoding",
@@ -114,9 +119,12 @@ if __name__ == "__main__":
     from argparse import ArgumentParser
 
     parser = ArgumentParser()
-    # parser.add_argument("-l", "--language", required=True)
-    # parser.add_argument("-m", "--modelname", required=True)
-    # parser.add_argument("--layer", type=int, required=True)
+    parser.add_argument("--root", type=str, required=True)
+    parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
+    parser.add_argument("-p", "--space", type=str, required=True)
+    parser.add_argument("-d", "--desc", type=str, default=None)
+    parser.add_argument("-e", "--hemi", type=str, default="L")
+    parser.add_argument("-n", "--numpy", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")
 
     main(**vars(parser.parse_args()))

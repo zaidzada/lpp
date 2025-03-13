@@ -72,7 +72,7 @@ isc_ted:
 	python code/isc-temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled --numpy
 
 isc_sentence:
-	python code/isc-sentence.py --space MNIColin27native --desc preproc --root ds003643/derivatives/afni --numpy  # numpy for group
+	python code/isc-sentence.py --space MNIColin27native --desc preproc --root ds003643/derivatives/afni --numpy
 	python code/isc-sentence.py --space MNIColin27 --desc schaefer1k --root ds003643/derivatives/afni/derivatives/downsampled --numpy
 	python code/isc-sentence.py --space schaefer1k --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
 
@@ -114,6 +114,7 @@ encode_spectral:
 	python code/encoding.py -m spectral --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
 	python code/encoding.py -m spectral --space MNIColin27native --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
 
+# took 35 min
 encode_spectral_afni:
 	python code/encoding.py -m spectral --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
@@ -125,22 +126,31 @@ encode_bert:
 	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
 	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
 
+# took 60 min
 encode_bert_afni:
 	python code/encoding.py -m bert-english -l EN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 encode_bert_multi:
-	python code/encoding.py -m "bert-multi" --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -l EN
+	python code/encoding.py -m "bert-multi" --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+
+# takes less than 15 min
+encode_sents:
+	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy
 
 
 # encoding multiple feature spaces
 # --------------------------------
-# takees 6min per subject with whisper-large
-encode_whisper:
-	sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l EN
-	sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l CN
-	sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m whisper-large_full --layer=26 -l FR
+# takees 7.5min per subject with whisper-large
+encode_whisper_afni:
+	sbatch --job-name=enc --mem=8G --time=06:15:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m whisper-large_full --layer=26 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	sbatch --job-name=enc --mem=8G --time=04:00:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m whisper-large_full --layer=26 -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	sbatch --job-name=enc --mem=8G --time=03:45:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m whisper-large_full --layer=26 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+
 
 encode_seamless:
 	sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-large --layer=12 -l EN

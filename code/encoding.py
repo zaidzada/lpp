@@ -189,9 +189,7 @@ def main(
     masker = NiftiMasker(
         mask_img="mats/tpl-MNIColin27native_desc-brain_mask.nii.gz"
     ).fit()
-    affine = nib.load(
-        masker.mask_img
-    ).affine  # TODO RIGHT???? seemed to work for , not sure its needed anyways
+    affine = nib.load(masker.mask_img).affine
 
     if reference is not None:
         reference_features = get_transcript_features(
@@ -213,7 +211,6 @@ def main(
 
             X = features
             Y = get_sub_bold(sub, lang, space, **kwargs)
-
             # for volumetric data
             Y = masker.transform(nib.Nifti1Image(Y, affine))
             Y = Y.astype(np.float32)
