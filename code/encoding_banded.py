@@ -83,7 +83,7 @@ def main(
         for sub in tqdm(SUBS[lang], desc="sub ", leave=False):
 
             output_path = Path(
-                root="results/encoding-banded",
+                root=f"results/encoding-banded/{space}",
                 sub=sub,
                 layer=str(layer),
                 datatype=f"{modelname}{suffix}",
@@ -169,4 +169,5 @@ if __name__ == "__main__":
 
     if torch.cuda.is_available() and not _args.force_cpu and _args.device == "cpu":
         _args.device = "cuda"
+    main(**vars(_args))
     main(**vars(_args))

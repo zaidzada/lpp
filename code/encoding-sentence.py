@@ -1,35 +1,31 @@
 """Compute encoding generalization across languages."""
 
 import numpy as np
+import pandas as pd
 from himalaya.scoring import correlation_score
 from nilearn.maskers import NiftiMasker
+from sklearn.linear_model import LinearRegression
 from tqdm import tqdm
-from util.constants import CN, EN, FR, LANGS, N_RUNS, RAW_BOLD_SLICES, SUBS, TR
+from util.constants import CN, EN, FR, LANGS, N_RUNS, SUBS, TR
 from util.path import Path
 from util.signal import phase_randomize
 from util.subject import get_bold_path, load_bold
 from util.transcript import get_aligned_transcript
 
 LANG2MODEL = {
-    EN: "bert-english",
-    CN: "bert-chinese",
-    FR: "bert-french",
+    "uBERT": {EN: "bert-english", CN: "bert-chinese", FR: "bert-french", "layer": 11},
+    "spectral": {EN: "spectral", CN: "spectral", FR: "spectral", "layer": "None"},
+    "mBERT": {EN: "bert-multi", CN: "bert-multi", FR: "bert-multi", "layer": 11},
 }
 
-# LANG2MODEL = {
-#     EN: "spectral",
-#     CN: "spectral",
-#     FR: "spectral",
-# }
 
-# LANG2MODEL = {
-#     EN: "bert-multi",
-#     CN: "bert-multi",
-#     FR: "bert-multi",
-# }
+def get_residuals(data: np.ndarray, confounds: np.ndarray) -> np.ndarray:
+    model = LinearRegression().fit(confounds, data)
+    residuals = data - model.predict(confounds)
+    return residuals
 
 
-def main(root: str, language: list[str], space: str, **kwargs):
+def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
 
     run_max_sentence = [None, 298, 506, None, None, 1069, 1274, 1439, None]
 
@@ -53,7 +49,13 @@ def main(root: str, language: list[str], space: str, **kwargs):
                 group_data = masker.transform(group_path)
             else:
                 group_data = load_bold(group_path)
-            group_data = phase_randomize(group_data)
+            # group_data = phase_randomize(group_data)  # control
+
+            confound_path = Path(
+                root="mats/confounds", task=f"lpp{group_lang}", run=run + 1, ext=".tsv"
+            )
+            group_confounds = pd.read_csv(confound_path, sep="\t", index_col=0)
+            group_data = get_residuals(group_data, group_confounds.to_numpy())
 
             group_df = get_aligned_transcript(group_lang)
             group_df["onset"] += 6  # to account for HRF
@@ -88,14 +90,21 @@ def main(root: str, language: list[str], space: str, **kwargs):
                     .tolist()
                 )
 
-                modelname = LANG2MODEL[sub_lang]
-                bold_path.update(datatype=modelname, layer=11)  # NOTE layer
-                # bold_path.update(datatype=modelname, layer="None")  # NOTE layer
+                model_spec = LANG2MODEL[modelname]
+                bold_path.update(
+                    datatype=model_spec[sub_lang], layer=model_spec["layer"]
+                )
+
+                confound_path.update(task=f"lpp{sub_lang}")
+                sub_confounds = pd.read_csv(
+                    confound_path, sep="\t", index_col=0
+                ).to_numpy()
 
                 for sub in SUBS[sub_lang]:
                     bold_path.update(sub=sub)
                     predictions = np.load(bold_path, mmap_mode="r")
                     sub_data = predictions[f"preds_run-{run}"]
+                    sub_data = get_residuals(sub_data, sub_confounds)
 
                     sub_parts = [sub_data[slc] for slc in section_indices]
                     sentence_sub_data = np.stack([p.mean(0) for p in sub_parts])
@@ -105,7 +114,7 @@ def main(root: str, language: list[str], space: str, **kwargs):
                     output_path = bold_path.copy()
                     del output_path["layer"]
                     output_path.update(
-                        root="results/enc-sentence-shuffle",
+                        root="results/enc-sentence-partial",  # NOTE
                         run=f"{run:02d}",
                         group=group_lang,
                         suffix="encoding",
@@ -120,8 +129,9 @@ if __name__ == "__main__":
 
     parser = ArgumentParser()
     parser.add_argument("--root", type=str, required=True)
-    parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("-p", "--space", type=str, required=True)
+    parser.add_argument("-m", "--modelname", type=str, required=True)
+    parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("-d", "--desc", type=str, default=None)
     parser.add_argument("-e", "--hemi", type=str, default="L")
     parser.add_argument("-n", "--numpy", action="store_true")

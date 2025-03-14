@@ -1,6 +1,6 @@
 install:
 	conda create -n lpp -c conda-forge datalad
-	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps
+	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen
 	# TODO install surfplot latest version from GitHub
 	conda install mesalib --channel conda-forge --override-channels --freeze-installed
 	# NOTE: search for vtk using `conda search vtk` and then find the build with omesa
@@ -137,11 +137,13 @@ encode_bert_multi:
 
 # takes less than 15 min
 encode_sents:
-	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy
+	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
+	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spectral
 
 
 # encoding multiple feature spaces
 # --------------------------------
+
 # takees 7.5min per subject with whisper-large
 encode_whisper_afni:
 	sbatch --job-name=enc --mem=8G --time=06:15:00 --gres=gpu:1 code/slurm.sh -- \
@@ -151,13 +153,13 @@ encode_whisper_afni:
 	sbatch --job-name=enc --mem=8G --time=03:45:00 --gres=gpu:1 code/slurm.sh -- \
 		code/encoding_banded.py -m whisper-large_full --layer=26 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
-
-encode_seamless:
-	sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-large --layer=12 -l EN
-	sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-large --layer=12 -l CN
-	sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-large --layer=12 -l FR
-	# sbatch --job-name=enc --mem=8G --time=06:00:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l EN
-	# sbatch --job-name=enc --mem=8G --time=04:25:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l CN
-	# sbatch --job-name=enc --mem=8G --time=03:40:00 --gres=gpu:1 code/slurm.sh -- code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l FR
+# takees 7.5min per subject with whisper-large
+encode_seamless_afni:
+	sbatch --job-name=enc --mem=8G --time=06:15:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m seamless-large --layer=12 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	sbatch --job-name=enc --mem=8G --time=04:00:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m seamless-large --layer=12 -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	sbatch --job-name=enc --mem=8G --time=03:45:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m seamless-large --layer=12 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 # tplnew = image.resample_to_img("mats/tpl-MNIColin27_desc-brain_mask.nii.gz", bold_path, interpolation="nearest", copy_header=True, force_resample=False)
