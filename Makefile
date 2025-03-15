@@ -139,6 +139,7 @@ encode_bert_multi:
 encode_sents:
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spectral
+	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper
 
 
 # encoding multiple feature spaces

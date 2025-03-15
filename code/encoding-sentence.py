@@ -2,7 +2,7 @@
 
 import numpy as np
 import pandas as pd
-from himalaya.scoring import correlation_score
+from himalaya.scoring import correlation_score, correlation_score_split
 from nilearn.maskers import NiftiMasker
 from sklearn.linear_model import LinearRegression
 from tqdm import tqdm
@@ -16,6 +16,12 @@ LANG2MODEL = {
     "uBERT": {EN: "bert-english", CN: "bert-chinese", FR: "bert-french", "layer": 11},
     "spectral": {EN: "spectral", CN: "spectral", FR: "spectral", "layer": "None"},
     "mBERT": {EN: "bert-multi", CN: "bert-multi", FR: "bert-multi", "layer": 11},
+    "whisper": {
+        EN: "whisper-large_full",
+        CN: "whisper-large_full",
+        FR: "whisper-large_full",
+        "layer": 26,
+    },
 }
 
 
@@ -29,7 +35,10 @@ def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
 
     run_max_sentence = [None, 298, 506, None, None, 1069, 1274, 1439, None]
 
-    bold_path = Path(root=f"results/encoding/{space}", sub="", layer="", ext="npz")
+    # bold_path = Path(root=f"results/encoding/{space}", sub="", layer="", ext="npz")
+    bold_path = Path(
+        root=f"results/encoding-banded/{space}", sub="", layer="", ext="npz"
+    )
 
     group_path = get_bold_path(root, space, **kwargs)
     group_path.update(root=f"{root}/derivatives/grouped", sub="group", ext="npy")
@@ -51,11 +60,11 @@ def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
                 group_data = load_bold(group_path)
             # group_data = phase_randomize(group_data)  # control
 
-            confound_path = Path(
-                root="mats/confounds", task=f"lpp{group_lang}", run=run + 1, ext=".tsv"
-            )
-            group_confounds = pd.read_csv(confound_path, sep="\t", index_col=0)
-            group_data = get_residuals(group_data, group_confounds.to_numpy())
+            # confound_path = Path(
+            #     root="mats/confounds", task=f"lpp{group_lang}", run=run + 1, ext=".tsv"
+            # )
+            # group_confounds = pd.read_csv(confound_path, sep="\t", index_col=0)
+            # group_data = get_residuals(group_data, group_confounds.to_numpy())
 
             group_df = get_aligned_transcript(group_lang)
             group_df["onset"] += 6  # to account for HRF
@@ -95,26 +104,34 @@ def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
                     datatype=model_spec[sub_lang], layer=model_spec["layer"]
                 )
 
-                confound_path.update(task=f"lpp{sub_lang}")
-                sub_confounds = pd.read_csv(
-                    confound_path, sep="\t", index_col=0
-                ).to_numpy()
+                # confound_path.update(task=f"lpp{sub_lang}")
+                # sub_confounds = pd.read_csv(
+                #     confound_path, sep="\t", index_col=0
+                # ).to_numpy()
 
                 for sub in SUBS[sub_lang]:
                     bold_path.update(sub=sub)
+                    if not bold_path.isfile():
+                        continue
                     predictions = np.load(bold_path, mmap_mode="r")
                     sub_data = predictions[f"preds_run-{run}"]
-                    sub_data = get_residuals(sub_data, sub_confounds)
+                    # sub_data = get_residuals(sub_data, sub_confounds)
 
-                    sub_parts = [sub_data[slc] for slc in section_indices]
-                    sentence_sub_data = np.stack([p.mean(0) for p in sub_parts])
+                    # sub_parts = [sub_data[slc] for slc in section_indices]
+                    # sentence_sub_data = np.stack([p.mean(0) for p in sub_parts])
+                    # scores = correlation_score(sentence_group_data, sentence_sub_data)
 
-                    scores = correlation_score(sentence_group_data, sentence_sub_data)
+                    sub_parts = [sub_data[:, slc] for slc in section_indices]
+                    sentence_sub_data = np.stack([p.mean(1) for p in sub_parts])
+                    sentence_sub_data = np.swapaxes(sentence_sub_data, 0, 1)
+                    scores = correlation_score_split(
+                        sentence_group_data, sentence_sub_data
+                    )
 
                     output_path = bold_path.copy()
                     del output_path["layer"]
                     output_path.update(
-                        root="results/enc-sentence-partial",  # NOTE
+                        root="results/enc-sentence",
                         run=f"{run:02d}",
                         group=group_lang,
                         suffix="encoding",
