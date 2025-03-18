@@ -68,7 +68,7 @@ def main(
     ).fit()
     affine = nib.load(masker.mask_img).affine
 
-    for lang in tqdm(language, desc="lang"):
+    for lang in tqdm(language, desc="lang", ncols=80):
 
         enc_features, dec_features = get_features(lang, modelname, layer=layer)
         feature_names = ("encoder", "decoder")
@@ -80,7 +80,7 @@ def main(
         lang_runs = TRIAL_TRS[lang]
         run_ids = np.repeat(np.arange(N_RUNS), lang_runs)
 
-        for sub in tqdm(SUBS[lang], desc="sub ", leave=False):
+        for sub in tqdm(SUBS[lang], desc="sub ", leave=False, ncols=80, miniters=15):
 
             output_path = Path(
                 root=f"results/encoding-banded/{space}",
@@ -169,5 +169,4 @@ if __name__ == "__main__":
 
     if torch.cuda.is_available() and not _args.force_cpu and _args.device == "cpu":
         _args.device = "cuda"
-    main(**vars(_args))
     main(**vars(_args))

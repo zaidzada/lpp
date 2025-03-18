@@ -24,6 +24,9 @@ clean_fs:
 clean_mni:
 	python code/derive_cleaned.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep
 
+clean_afni:
+	python code/derive_cleaned.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -l FR
+
 
 # downsample to an atlas
 # ---------------------
@@ -48,6 +51,7 @@ group_fs:
 
 group_afni:
 	python code/derive_groups.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/derive_groups.py --space MNIColin27native --root ds003643/derivatives/afni/derivatives/cleaned --desc cleaned
 	python code/derive_groups.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --numpy
 
 group_ted:
@@ -64,7 +68,7 @@ isc_fs:
 isc_afni:
 	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni
 	python code/isc-temporal.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled
+	python code/isc-temporal.py --space MNIColin27native --root ds003643/derivatives/afni/derivatives/cleaned
 	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --numpy
 
 isc_ted:
@@ -95,12 +99,12 @@ bert_embs:
 	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-uncased
 
 whisper_embs:
-	python code/features_whisper_full.py -m 'openai/whisper-large-v3' -a 'whisper-large'
+	python code/features_whisper_full.py -m 'openai/whisper-large-v3' -a whisper-large
+	python code/features_whisper_full.py -m 'openai/whisper-medium.en' -a whisper-english
+	python code/features_whisper_full.py -m 'openai/whisper-medium' -a whisper-medium
 
 seamless:
 	python code/features_seamless.py -m facebook/seamless-m4t-v2-large -a seamless-large
-	python code/encoding_banded.py -m seamless-m4t-v2-large --layer=20 -l EN
-	python code/encoding_banded.py -m seamless-large --layer=12 -l EN
 
 bert_embs_across:
 	python code/bert-across.py --input-language FR --model-language EN
@@ -140,6 +144,7 @@ encode_sents:
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spectral
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper
+	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper-english --source-lang EN
 
 
 # encoding multiple feature spaces
@@ -147,12 +152,12 @@ encode_sents:
 
 # takees 7.5min per subject with whisper-large
 encode_whisper_afni:
-	sbatch --job-name=enc --mem=8G --time=06:15:00 --gres=gpu:1 code/slurm.sh -- \
-		code/encoding_banded.py -m whisper-large_full --layer=26 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	sbatch --job-name=enc --mem=8G --time=04:00:00 --gres=gpu:1 code/slurm.sh -- \
-		code/encoding_banded.py -m whisper-large_full --layer=26 -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	sbatch --job-name=enc --mem=8G --time=06:05:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m whisper-large_full --layer=16 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	sbatch --job-name=enc --mem=8G --time=04:45:00 --gres=gpu:1 code/slurm.sh -- \
+		code/encoding_banded.py -m whisper-large_full --layer=16 -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	sbatch --job-name=enc --mem=8G --time=03:45:00 --gres=gpu:1 code/slurm.sh -- \
-		code/encoding_banded.py -m whisper-large_full --layer=26 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+		code/encoding_banded.py -m whisper-large_full --layer=16 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 # takees 7.5min per subject with whisper-large
 encode_seamless_afni:

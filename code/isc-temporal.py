@@ -26,25 +26,22 @@ def main_nifti(root: str, language: list[str], space: str, **kwargs):
 
     edge_slice = slice(5, -5)
 
-    for run in tqdm(np.arange(N_RUNS)):
-        for lang in tqdm(language, leave=False):
-            group_path.update(
-                sub=f"group{lang}", task=f"task{lang}", run=f"{1+run:02d}"
-            )
+    for run in tqdm(np.arange(N_RUNS), ncols=80):
+        for lang in tqdm(language, leave=False, ncols=80):
+            group_path.update(sub=f"group{lang}", task=f"lpp{lang}", run=f"{1+run:02d}")
             group_data = np.load(group_path)
             group_data = group_data[edge_slice]
 
-            for sub in tqdm(SUBS[lang], leave=False):
+            for sub in tqdm(SUBS[lang], leave=False, ncols=80):
                 sub_run = SUB_TO_RUN[sub][run]
                 bold_path.update(task=f"lpp{lang}", sub=sub, run=sub_run)
-                # sub_img = load_bold(bold_path)
                 sub_data = masker.transform(bold_path)
 
                 scores = correlation_score(group_data, sub_data[edge_slice])
 
                 output_path = bold_path.copy()
                 output_path.update(
-                    root="results/temporal-isc",
+                    root="results/isc-temporal",
                     datatype=space,
                     run=f"{run:02d}",
                     ext=".npy",
@@ -88,14 +85,14 @@ def main_gifti(root: str, hemi: str, space: str, **kwargs):
 
     edge_slice = slice(5, -5)
 
-    for run in tqdm(np.arange(N_RUNS)):
-        for lang in tqdm(LANGS, leave=False):
+    for run in tqdm(np.arange(N_RUNS), ncols=80):
+        for lang in tqdm(LANGS, leave=False, ncols=80):
             group_path.update(sub=f"group{lang}", task=f"lpp{lang}", run=f"{1+run:02d}")
             # group_data = nib.load(group_path).agg_data()
             group_data = np.load(group_path)
             group_data = group_data[edge_slice]
 
-            for sub in tqdm(SUBS[lang], leave=False):
+            for sub in tqdm(SUBS[lang], leave=False, ncols=80):
                 sub_run = SUB_TO_RUN[sub][run]
                 bold_path.update(task=f"lpp{lang}", sub=sub, run=sub_run)
                 # sub_data = np.load(bold_path)
@@ -136,13 +133,13 @@ def main_numpy(root: str, hemi: str, space: str, **kwargs):
 
     edge_slice = slice(5, -5)
 
-    for run in tqdm(np.arange(N_RUNS)):
-        for lang in tqdm(LANGS, leave=False):
+    for run in tqdm(np.arange(N_RUNS), ncols=80):
+        for lang in tqdm(LANGS, leave=False, ncols=80):
             group_path.update(sub=f"group{lang}", task=f"lpp{lang}", run=f"{1+run:02d}")
             group_data = np.load(group_path)
             group_data = group_data[edge_slice]
 
-            for sub in tqdm(SUBS[lang], leave=False):
+            for sub in tqdm(SUBS[lang], leave=False, ncols=80):
                 sub_run = SUB_TO_RUN[sub][run]
                 bold_path.update(task=f"lpp{lang}", sub=sub, run=sub_run)
                 sub_data = np.load(bold_path)

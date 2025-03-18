@@ -22,6 +22,10 @@ LANG2MODEL = {
         FR: "whisper-large_full",
         "layer": 26,
     },
+    "whisper-english": {
+        EN: "whisper-english",
+        "layer": 12,
+    },
 }
 
 
@@ -31,7 +35,14 @@ def get_residuals(data: np.ndarray, confounds: np.ndarray) -> np.ndarray:
     return residuals
 
 
-def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
+def main(
+    root: str,
+    modelname: str,
+    source_lang: list[str],
+    target_lang: list[str],
+    space: str,
+    **kwargs,
+):
 
     run_max_sentence = [None, 298, 506, None, None, 1069, 1274, 1439, None]
 
@@ -49,8 +60,8 @@ def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
         # mask_path = load_mni152_brain_mask()
         masker = NiftiMasker(mask_path).fit()
 
-    for run in tqdm(np.arange(N_RUNS), desc="run "):
-        for group_lang in tqdm(language, leave=False):
+    for run in tqdm(np.arange(N_RUNS), desc="run", ncols=80):
+        for group_lang in tqdm(target_lang, desc="tgt", leave=False, ncols=80):
             group_path.update(
                 sub=f"group{group_lang}", task=f"lpp{group_lang}", run=f"{run + 1:02d}"
             )
@@ -83,7 +94,7 @@ def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
             parts = [group_data[slc] for slc in section_indices]
             sentence_group_data = np.stack([p.mean(0) for p in parts])
 
-            for sub_lang in tqdm(LANGS, leave=False):
+            for sub_lang in tqdm(source_lang, desc="src", leave=False, ncols=80):
                 sub_df = get_aligned_transcript(sub_lang)
                 sub_df["onset"] += 6  # to account for HRF
                 sub_df["TR"] = sub_df.onset.divide(TR).apply(np.floor).apply(int)
@@ -111,8 +122,6 @@ def main(root: str, modelname: str, language: list[str], space: str, **kwargs):
 
                 for sub in SUBS[sub_lang]:
                     bold_path.update(sub=sub)
-                    if not bold_path.isfile():
-                        continue
                     predictions = np.load(bold_path, mmap_mode="r")
                     sub_data = predictions[f"preds_run-{run}"]
                     # sub_data = get_residuals(sub_data, sub_confounds)
@@ -148,7 +157,8 @@ if __name__ == "__main__":
     parser.add_argument("--root", type=str, required=True)
     parser.add_argument("-p", "--space", type=str, required=True)
     parser.add_argument("-m", "--modelname", type=str, required=True)
-    parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
+    parser.add_argument("--target-lang", nargs="+", choices=LANGS, default=LANGS)
+    parser.add_argument("--source-lang", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("-d", "--desc", type=str, default=None)
     parser.add_argument("-e", "--hemi", type=str, default="L")
     parser.add_argument("-n", "--numpy", action="store_true")

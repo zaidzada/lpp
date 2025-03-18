@@ -19,14 +19,14 @@ def main(root: str, language: list[str], space: str, overwrite: bool, **kwargs):
 
     existing_files = 0
 
-    for run in tqdm(np.arange(N_RUNS), desc="run "):
-        for lang in tqdm(language, desc="lang", leave=False):
+    for run in tqdm(np.arange(N_RUNS), desc="run ", ncols=80):
+        for lang in tqdm(language, desc="lang", leave=False, ncols=80):
 
             output_path = bold_path.copy()
             output_path.update(
                 root=f"{root}/derivatives/grouped",
                 sub=f"group{lang}",
-                task=f"task{lang}",
+                task=f"lpp{lang}",
                 run=f"{1 + run:02d}",
                 ext="npy",
             )
@@ -35,7 +35,7 @@ def main(root: str, language: list[str], space: str, overwrite: bool, **kwargs):
                 continue
 
             group_avg = None
-            for sub in tqdm(SUBS[lang], desc="subs", leave=False):
+            for sub in tqdm(SUBS[lang], desc="subs", leave=False, ncols=80):
                 sub_run = SUB_TO_RUN[sub][run]
                 bold_path.update(task=f"lpp{lang}", sub=sub, run=sub_run)
 
@@ -64,7 +64,7 @@ if __name__ == "__main__":
     parser.add_argument("--root", required=True)
     parser.add_argument("-p", "--space", required=True)
     parser.add_argument("-l", "--language", nargs="+", default=LANGS)
-    parser.add_argument("-d", "--desc")
+    parser.add_argument("-d", "--desc", type=str)
     parser.add_argument("-e", "--hemi", type=str, default="L")
     parser.add_argument("-n", "--numpy", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")

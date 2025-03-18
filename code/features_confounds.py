@@ -6,19 +6,52 @@ import pandas as pd
 import pyphen
 from nilearn.glm.first_level import glover_hrf
 from tqdm import tqdm
-
-# from util.audio import load_audio
-from util.constants import CN, EN, LANGS, RUNS, TR, TRIAL_TRS
+from util.constants import (
+    CN,
+    EN,
+    LANGS,
+    RAW_BOLD_SLICES,
+    RUNS,
+    SUB_TO_RUN,
+    SUBS,
+    TR,
+    TRIAL_TRS,
+)
 from util.path import Path
 from util.transcript import get_transcript
 
 HRF = glover_hrf(TR, oversampling=1)
 
 
+def get_motion_confounds(language: str, run: int) -> np.ndarray:
+
+    conf_path = Path(
+        root="ds003643/derivatives/fmriprep",
+        datatype="func",
+        sub="",
+        task="",
+        run="",
+        desc="confounds",
+        suffix="timeseries",
+        ext=".tsv",
+    )
+
+    fds = []
+    for sub in SUBS[language]:
+        sub_run = SUB_TO_RUN[sub][run - 1]
+        conf_path.update(task=f"lpp{language}", sub=sub, run=sub_run)
+        fd = pd.read_csv(conf_path, sep="\t", usecols=["framewise_displacement"])
+        fds.append(fd.to_numpy()[RAW_BOLD_SLICES[language]])
+
+    mean_fd = np.stack(fds).mean(0).squeeze()
+    return dict(mean_fwd=mean_fd)
+
+
 def get_transcript_confounds(
     transcript_df: pd.DataFrame, language: str, **kwargs
 ) -> np.ndarray:
 
+    transcript_df = transcript_df.copy()
     word_rate = transcript_df.groupby("TR")["word"].count().to_numpy()
 
     if language != CN:
@@ -64,6 +97,7 @@ def get_acoustic_confounds(audio_path: str, **kwargs):
 
 def get_confounds(transcript_df: pd.DataFrame, audio_path: str | Path, **kwargs):
 
+    motion_confounds = get_motion_confounds(**kwargs)
     transcript_confounds = get_transcript_confounds(transcript_df, **kwargs)
     acoustic_confounds = get_acoustic_confounds(audio_path, **kwargs)
 
@@ -72,6 +106,8 @@ def get_confounds(transcript_df: pd.DataFrame, audio_path: str | Path, **kwargs)
         confounds[name] = np.convolve(value, HRF, mode="full")
     for name, value in acoustic_confounds.items():
         confounds[name] = np.convolve(value, HRF, mode="full")
+    for name, value in motion_confounds.items():
+        confounds[name] = value
 
     return confounds
 
@@ -81,11 +117,11 @@ def main(language: list[str], **kwargs):
     audio_path = Path(root="ds003643/stimuli", task="lppXX", section="X", ext="wav")
     output_path = Path(root="mats/confounds", task="lppXX", run="X", ext="tsv")
 
-    for language in tqdm(language, desc="lang"):
+    for language in tqdm(language, desc="lang", ncols=80, mininterval=1):
         transcript_df = get_transcript(language, add_sentence_index=True)
         transcript_df["TR"] = transcript_df.onset.divide(TR).apply(np.floor).apply(int)
 
-        for run in tqdm(RUNS, desc="run ", leave=False):
+        for run in tqdm(RUNS, desc="run ", leave=False, ncols=80, mininterval=1):
             audio_path.update(task=f"lpp{language}", section=f"{run}")
             file_path = audio_path.fpath
             if language != EN:
@@ -93,7 +129,7 @@ def main(language: list[str], **kwargs):
 
             section_df = transcript_df[transcript_df["section"] == run]
 
-            confounds = get_confounds(section_df, file_path, language=language)
+            confounds = get_confounds(section_df, file_path, language=language, run=run)
 
             n_samples = TRIAL_TRS[language][run - 1]
             for name, value in confounds.items():

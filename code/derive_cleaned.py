@@ -4,21 +4,14 @@ import warnings
 
 import nibabel as nib
 import numpy as np
+import pandas as pd
 from nilearn import maskers, signal
 from nilearn.glm.first_level import glover_hrf
 from tqdm import tqdm
-from util.constants import (
-    LANGS,
-    N_RUNS,
-    RAW_BOLD_SLICES,
-    SUB_TO_RUN,
-    SUBS,
-    TR,
-    TRIAL_TRS,
-)
+from util.constants import LANGS, N_RUNS, SUB_TO_RUN, SUBS, TR
 from util.extract_confounds import get_confounds
 from util.path import Path
-from util.transcript import get_transcript
+from util.subject import get_bold_path
 
 # for: DeprecationWarning: The default strategy for standardize is currently 'zscore'
 warnings.filterwarnings("ignore", category=DeprecationWarning)
@@ -29,8 +22,7 @@ model = {
 }
 
 
-def clean(bold_filepath: str, extra_confounds: np.ndarray) -> np.ndarray:
-
+def get_fmriprep_confounds(bold_filepath: str) -> np.ndarray:
     confound_path = Path(
         root="derivatives/fmriprep",
         datatype="func",
@@ -44,41 +36,37 @@ def clean(bold_filepath: str, extra_confounds: np.ndarray) -> np.ndarray:
 
     confounds = get_confounds(confound_path, model)
     confounds = confounds.to_numpy()
-    confounds = np.hstack((confounds, extra_confounds))
+    return confounds
 
-    if bold_filepath["space"].startswith("fs"):
-        return clean_gifti(bold_filepath, confounds)
+
+def get_stimuli_confounds(language: str, run: int) -> np.ndarray:
+    confound_path = f"mats/confounds/task-lpp{language}_run-{run+1}.tsv"
+    confounds_df = pd.read_csv(confound_path, sep="\t", index_col=0)
+    confounds = confounds_df.to_numpy()
+    confounds = np.nan_to_num(confounds, copy=False)
+    return confounds
+
+
+def clean(bold_filepath: str, confounds: np.ndarray, **kwargs) -> np.ndarray:
+
+    space = bold_filepath["space"]
+    if space.startswith("fs"):
+        return clean_gifti(bold_filepath, confounds, **kwargs)
+    elif space.startswith("MNI"):
+        return clean_nifti(bold_filepath, confounds, **kwargs)
     else:
-        return clean_nifti(bold_filepath, confounds)
+        raise ValueError(f"Unknown space: {space}")
 
 
-def clean_nifti(bold_filepath: str, confounds: np.ndarray) -> np.ndarray:
+def clean_nifti(
+    bold_filepath: str, confounds: np.ndarray, masker, **kwargs
+) -> np.ndarray:
 
-    mask_path = Path(
-        root="derivatives/fmriprep",
-        datatype="func",
-        sub=bold_filepath["sub"],
-        task=bold_filepath["task"],
-        run=bold_filepath["run"],
-        space=bold_filepath["space"],
-        desc="brain",
-        suffix="mask",
-        ext="nii.gz",
-    )
-
-    masker = maskers.NiftiMasker(
-        mask_img=mask_path,
-        standardize="zscore_sample",
-        standardize_confounds=True,
-        detrend=True,
-        t_r=TR,
-    )
-    bold_new = masker.fit_transform(bold_filepath, confounds=confounds)
-    # TODO make an image
-    return bold_new
+    bold_new = masker.transform(bold_filepath, confounds=confounds)
+    return masker.inverse_transform(bold_new)
 
 
-def clean_gifti(bold_filepath: str, confounds: np.ndarray) -> np.ndarray:
+def clean_gifti(bold_filepath: str, confounds: np.ndarray, **kwargs) -> np.ndarray:
 
     bold_gii = nib.load(bold_filepath)
     bold = bold_gii.agg_data()
@@ -98,65 +86,28 @@ def clean_gifti(bold_filepath: str, confounds: np.ndarray) -> np.ndarray:
     return clean_gii
 
 
-def get_language_confounds(language: str, run: int) -> np.ndarray:
-    transcript_df = get_transcript(language, add_sentence_index=True)
-    transcript_df["TR"] = transcript_df.onset.divide(TR).apply(np.floor).apply(int)
-    section_df = transcript_df[transcript_df["section"] == run + 1]
-    word_rate = section_df.groupby("TR")["word"].count().to_numpy()
-
-    hrf = glover_hrf(TR, oversampling=1)
-    hrf_word_rate = np.convolve(word_rate, hrf, mode="full")
-
-    # expand to full run size
-    n_samples = TRIAL_TRS[language][run]
-    bold_slice = RAW_BOLD_SLICES[language]
-    n_samples += bold_slice.start - bold_slice.stop
-
-    confounds = np.zeros((n_samples, 1))
-    confounds[bold_slice.start :, 0] = hrf_word_rate[: n_samples - bold_slice.start]
-
-    return confounds
-
-
 def main(
     root: str, languages: list[str], space: str, hemi: str, overwrite: bool, **kwargs
 ):
 
-    ext = ".func.gii" if space.startswith("fs") else ".nii.gz"
+    bold_path = get_bold_path(root, space, **kwargs)
 
-    # TODO handle both
-    # sub-CN001_task-lppCN_run-04_hemi-L_space-fsaverage6_bold.func.gii
-    # sub-CN001_task-lppCN_run-09_space-MNI152NLin2009cAsym_desc-preproc_bold.nii.gz
+    mask_path = "mats/tpl-MNIColin27native_desc-brain_mask.nii.gz"
+    masker = maskers.NiftiMasker(
+        mask_img=mask_path,
+        standardize="zscore_sample",
+        standardize_confounds=True,
+        detrend=True,
+        t_r=TR,
+    ).fit()
 
-    bold_path = Path(
-        root=root,
-        datatype="func",
-        sub="",
-        task="",
-        run="",
-        hemi=hemi,
-        space="fsaverage6",
-        suffix="bold",
-        ext=".func.gii",
-    )
+    for language in tqdm(languages, ncols=80, mininterval=10):
+        for run in tqdm(np.arange(N_RUNS), leave=False, ncols=80, mininterval=5):
 
-    bold_path = Path(
-        root=root,
-        sub="",
-        task="",
-        run="",
-        space="MNI152NLin2009cAsym",
-        desc="denoised",
-        suffix="bold",
-        ext=".nii.gz",
-    )
+            confounds = get_stimuli_confounds(language, run)
+            # extra_confounds = get_fmriprep_confounds(language, run)
 
-    for language in tqdm(languages):
-        for run in tqdm(np.arange(N_RUNS), leave=False):
-
-            extra_confounds = get_language_confounds(language, run)
-
-            for sub in tqdm(SUBS[language], leave=False):
+            for sub in tqdm(SUBS[language], leave=False, ncols=80, mininterval=1):
                 sub_run_id = SUB_TO_RUN[sub][run]
                 bold_path.update(sub=sub, run=sub_run_id, task=f"lpp{language}")
 
@@ -165,12 +116,11 @@ def main(
                     root=f"{root}/derivatives/cleaned",
                     datatype="func",
                     desc="cleaned",
-                    ext="npy",
                 )
                 output_path.mkdirs()
 
                 if not output_path.isfile() or overwrite:
-                    clean_bold = clean(bold_path, extra_confounds=extra_confounds)
+                    clean_bold = clean(bold_path, confounds=confounds, masker=masker)
                     nib.save(clean_bold, output_path)
 
 
@@ -179,8 +129,11 @@ if __name__ == "__main__":
 
     parser = ArgumentParser()
     parser.add_argument("-r", "--root", required=True)
+    parser.add_argument("-p", "--space", required=True)
     parser.add_argument("-l", "--languages", nargs="+", default=LANGS)
+    parser.add_argument("-d", "--desc", type=str)
     parser.add_argument("-e", "--hemi", type=str, default="L")
+    parser.add_argument("-n", "--numpy", action="store_true")
     parser.add_argument("-w", "--overwrite", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")
 

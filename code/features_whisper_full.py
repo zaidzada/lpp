@@ -29,7 +29,13 @@ def whisper(
 
     encoder_states = []
     decoder_states = []
-    for _, sentence_df in tqdm(transcript_df.groupby("sentence_index"), leave=False):
+    for _, sentence_df in tqdm(
+        transcript_df.groupby("sentence_index"),
+        leave=False,
+        ncols=80,
+        miniters=20,
+        desc="sent",
+    ):
         onset_sec = sentence_df["onset"].iloc[0]
         offset_sec = sentence_df["offset"].iloc[-1]
         context_onset = max(0, offset_sec - 30)
@@ -106,7 +112,7 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
         root=f"mats/{model_alias}_full", task="lppXX", run="X", ext="npz"
     )
 
-    for lang in tqdm(language, desc="lang"):
+    for lang in tqdm(language, desc="lang", ncols=80):
         tokenizer.set_prefix_tokens(language=LANGUAGE2CODE[lang])
         tokenizer.add_prefix_space = False if lang == CN else True  # NOTE right?
 
@@ -120,7 +126,7 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
             tokenizer.convert_tokens_to_ids
         )
 
-        for run in tqdm(RUNS, desc="run ", leave=False):
+        for run in tqdm(RUNS, desc="run ", leave=False, ncols=80):
             audio_path.update(task=f"lpp{lang}", section=f"{run}")
             audio_file_path = audio_path.fpath
             if lang != "EN":
