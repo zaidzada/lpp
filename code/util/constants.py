@@ -367,6 +367,9 @@ SEAMLESS_LANG_CODES = [
 
 SEAMLESS_BERT_INTERSECTION = [
     "afr",
+    "arb",
+    "ary",
+    "arz",
     "bel",
     "ben",
     "bos",
