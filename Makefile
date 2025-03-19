@@ -110,6 +110,21 @@ bert_embs_across:
 	python code/bert-across.py --input-language FR --model-language EN
 	python code/bert-across.py --input-language EN --model-language FR
 
+translate:
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l afr amh arb ary arz asm azj
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l bel ben bos bul cat ceb ces
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l ckb cmn cmn_Hant cym dan deu ell
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l eng est eus fin fra fuv gaz
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l gle glg guj heb hin hrv hun
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l hye ibo ind isl ita jav jpn
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l kan kat kaz khk khm kir kor
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l lao lit lug luo lvs mai mal
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l mar mkd mlt mni mya nld nno
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l nob npi nya ory pan pbt pes
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l pol por ron rus sat slk slv
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l sna snd som spa srp swe swh
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l tam tel tgk tgl tha tur ukr
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l urd uzn vie yor yue zlm zul
 
 # encoding
 # --------------------------------
@@ -169,3 +184,4 @@ encode_seamless_afni:
 		code/encoding_banded.py -m seamless-large --layer=12 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 # tplnew = image.resample_to_img("mats/tpl-MNIColin27_desc-brain_mask.nii.gz", bold_path, interpolation="nearest", copy_header=True, force_resample=False)
+
