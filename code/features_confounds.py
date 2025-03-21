@@ -62,7 +62,8 @@ def get_transcript_confounds(
         )
     else:
         transcript_df["syllable_rate"] = transcript_df["word"].apply(len)
-    speech_rate = transcript_df.groupby("TR")["syllable_rate"].count()
+    speech_rate = transcript_df.groupby("TR")["syllable_rate"].sum()
+    speech_rate = speech_rate.to_numpy()
 
     sentence_cuts = (
         transcript_df.groupby("TR")["sentence_index"].unique().apply(len).to_numpy() > 1
@@ -97,9 +98,9 @@ def get_acoustic_confounds(audio_path: str, **kwargs):
 
 def get_confounds(transcript_df: pd.DataFrame, audio_path: str | Path, **kwargs):
 
-    motion_confounds = get_motion_confounds(**kwargs)
     transcript_confounds = get_transcript_confounds(transcript_df, **kwargs)
     acoustic_confounds = get_acoustic_confounds(audio_path, **kwargs)
+    motion_confounds = get_motion_confounds(**kwargs)
 
     confounds = {}
     for name, value in transcript_confounds.items():

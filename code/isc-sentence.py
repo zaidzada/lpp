@@ -1,16 +1,26 @@
 """Compute temporal ISC at the sentence-level."""
 
 import numpy as np
+import pandas as pd
 from himalaya.scoring import correlation_score
 from nilearn.maskers import NiftiMasker
+from sklearn.linear_model import LinearRegression
 from tqdm import tqdm
 from util.constants import LANGS, N_RUNS, SUB_TO_RUN, SUBS, TR
+from util.path import Path
 from util.subject import get_bold_path, load_bold
 from util.transcript import get_aligned_transcript
 
 
+def get_residuals(data: np.ndarray, confounds: np.ndarray) -> np.ndarray:
+    model = LinearRegression().fit(confounds, data)
+    residuals = data - model.predict(confounds)
+    return residuals
 
-def main(root: str, language: list[str], space: str, **kwargs):
+
+def main(
+    root: str, source_lang: list[str], target_lang: list[str], space: str, **kwargs
+):
 
     run_max_sentence = [None, 298, 506, None, None, 1069, 1274, 1439, None]
 
@@ -26,8 +36,8 @@ def main(root: str, language: list[str], space: str, **kwargs):
         # mask_path = load_mni152_brain_mask()
         masker = NiftiMasker(mask_path).fit()
 
-    for run in tqdm(np.arange(N_RUNS)):
-        for group_lang in tqdm(language, leave=False):
+    for run in tqdm(np.arange(N_RUNS), desc="run", ncols=80):
+        for group_lang in tqdm(target_lang, desc="tgt", leave=False, ncols=80):
             group_path.update(
                 sub=f"group{group_lang}", task=f"lpp{group_lang}", run=f"{1 + run:02d}"
             )
@@ -35,7 +45,6 @@ def main(root: str, language: list[str], space: str, **kwargs):
                 group_data = masker.transform(group_path)
             else:
                 group_data = load_bold(group_path)
-                # group_data = group_data[RAW_BOLD_SLICES[group_lang]]
             # group_data = phase_randomize(group_data)
 
             group_df = get_aligned_transcript(group_lang)
@@ -53,18 +62,21 @@ def main(root: str, language: list[str], space: str, **kwargs):
                 .tolist()
             )
             parts = [group_data[slc] for slc in section_indices]
-            # if any([len(p) == 0 for p in parts]):
-            #     max_sentence = (
-            #         group_run_df[group_run_df["TR"] < len(group_data)]["sentence_index"]
-            #         .max()
-            #         .item()
-            #     )
-            #     print("group", group_lang, run, max_sentence)
-            #     breakpoint()
-            # continue
             sentence_group_data = np.stack([p.mean(0) for p in parts])
 
-            for sub_lang in tqdm(LANGS, leave=False):
+            # remove confounds at sentence level
+            confound_path = Path(
+                root="mats/confounds", task=f"lpp{group_lang}", run=run + 1, ext=".tsv"
+            )
+            group_confounds = pd.read_csv(confound_path, sep="\t", index_col=0)
+            sentence_confounds = np.stack(
+                [group_confounds[slc].mean(0) for slc in section_indices]
+            )
+            sentence_trs = np.array([len(p) for p in parts]).reshape(-1, 1)
+            sentence_confounds = np.hstack((sentence_confounds, sentence_trs))
+            sentence_group_data = get_residuals(sentence_group_data, sentence_confounds)
+
+            for sub_lang in tqdm(source_lang, desc="src", leave=False, ncols=80):
                 sub_df = get_aligned_transcript(sub_lang)
                 sub_df["onset"] += 6  # to account for HRF
                 sub_df["TR"] = sub_df.onset.divide(TR).apply(np.floor).apply(int)
@@ -91,16 +103,13 @@ def main(root: str, language: list[str], space: str, **kwargs):
                         # sub_data = sub_data[RAW_BOLD_SLICES[sub_lang]]
 
                     sub_parts = [sub_data[slc] for slc in section_indices]
-                    # if any([len(p) == 0 for p in sub_parts]):
-                    #     print("sub", sub_lang, run)
-                    #     breakpoint()
                     sentence_sub_data = np.stack([p.mean(0) for p in sub_parts])
 
                     scores = correlation_score(sentence_group_data, sentence_sub_data)
 
                     output_path = bold_path.copy()
                     output_path.update(
-                        root="results/isc-sentence-delay",
+                        root="results/isc-sentence",
                         datatype=space,
                         run=f"{run:02d}",
                         suffix=group_lang,
@@ -115,7 +124,8 @@ if __name__ == "__main__":
 
     parser = ArgumentParser()
     parser.add_argument("--root", type=str, required=True)
-    parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
+    parser.add_argument("--target-lang", nargs="+", choices=LANGS, default=LANGS)
+    parser.add_argument("--source-lang", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("-p", "--space", type=str, required=True)
     parser.add_argument("-d", "--desc", type=str, default=None)
     parser.add_argument("-e", "--hemi", type=str, default="L")

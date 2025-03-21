@@ -1,4 +1,4 @@
-"""Extract speech embeddings from Whisper's encoder."""
+"""Extract speech embeddings from Whisper."""
 
 import numpy as np
 import pandas as pd
@@ -66,10 +66,12 @@ def whisper(
             slice(int(np.floor(row.onset)), int(np.ceil(row.offset)))
             for _, row in onset_df.iterrows()
         ]
-        last_enc_state = outputs.encoder_last_hidden_state
-        audio_states = torch.vstack([last_enc_state[:, slc].mean(1) for slc in slices])
-        if torch.isnan(audio_states).any():
-            breakpoint()
+        audio_states = torch.stack(
+            [
+                torch.vstack([encoder_layer_states[:, slc].mean(1) for slc in slices])
+                for encoder_layer_states in outputs["encoder_hidden_states"]
+            ]
+        )
         encoder_states.append(audio_states.numpy(force=True))
 
         # get decoder states
@@ -79,7 +81,7 @@ def whisper(
         ]
         decoder_states.append(torch.vstack(sentence_states).numpy(force=True))
 
-    encoder_embeddings = np.vstack(encoder_states)
+    encoder_embeddings = np.concatenate(encoder_states, axis=1)
     decoder_embeddings = np.concatenate(decoder_states, axis=1)
 
     return dict(
@@ -108,9 +110,7 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
     model = model.to(device)
 
     audio_path = Path(root="ds003643/stimuli", task="lppXX", section="X", ext="wav")
-    output_path = Path(
-        root=f"mats/{model_alias}_full", task="lppXX", run="X", ext="npz"
-    )
+    output_path = Path(root=f"mats/{model_alias}", task="lppXX", run="X", ext="npz")
 
     for lang in tqdm(language, desc="lang", ncols=80):
         tokenizer.set_prefix_tokens(language=LANGUAGE2CODE[lang])

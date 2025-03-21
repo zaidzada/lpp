@@ -98,10 +98,11 @@ bert_embs:
 	python code/features_bert.py -l FR -a bert-french -m dbmdz/bert-base-french-europeana-cased
 	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-uncased
 
+# large takes ~20 min, medium ~10 min
 whisper_embs:
-	python code/features_whisper_full.py -m 'openai/whisper-large-v3' -a whisper-large
-	python code/features_whisper_full.py -m 'openai/whisper-medium.en' -a whisper-english
-	python code/features_whisper_full.py -m 'openai/whisper-medium' -a whisper-medium
+	python code/features_whisper.py -m 'openai/whisper-large-v3' -a whisper-large
+	python code/features_whisper.py -m 'openai/whisper-medium' -a whisper-medium
+	python code/features_whisper.py -m 'openai/whisper-medium.en' -a whisper-english -l EN
 
 seamless:
 	python code/features_seamless.py -m facebook/seamless-m4t-v2-large -a seamless-large
@@ -154,6 +155,9 @@ encode_bert_afni:
 encode_bert_multi:
 	python code/encoding.py -m "bert-multi" --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
+
+# evaluate encoding across languages
+# --------------------------------
 # takes less than 15 min
 encode_sents:
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
@@ -165,16 +169,15 @@ encode_sents:
 # encoding multiple feature spaces
 # --------------------------------
 
-# takees 7.5min per subject with whisper-large
+# takes ~ 8min per subject with whisper-large
 encode_whisper_afni:
 	sbatch --job-name=enc --mem=8G --time=06:05:00 --gres=gpu:1 code/slurm.sh -- \
-		code/encoding_banded.py -m whisper-large_full --layer=16 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+		code/encoding_banded.py -m whisper-large --layer=16 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	sbatch --job-name=enc --mem=8G --time=04:45:00 --gres=gpu:1 code/slurm.sh -- \
-		code/encoding_banded.py -m whisper-large_full --layer=16 -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+		code/encoding_banded.py -m whisper-large --layer=16 -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	sbatch --job-name=enc --mem=8G --time=03:45:00 --gres=gpu:1 code/slurm.sh -- \
-		code/encoding_banded.py -m whisper-large_full --layer=16 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+		code/encoding_banded.py -m whisper-large --layer=16 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
-# takees 7.5min per subject with whisper-large
 encode_seamless_afni:
 	sbatch --job-name=enc --mem=8G --time=06:15:00 --gres=gpu:1 code/slurm.sh -- \
 		code/encoding_banded.py -m seamless-large --layer=12 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc

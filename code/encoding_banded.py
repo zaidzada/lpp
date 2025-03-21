@@ -34,7 +34,7 @@ def get_features(lang: str, modelname: str, layer: int, **kwargs) -> np.ndarray:
     for run in RUNS:
         emb_path.update(run=run)
         feature = np.load(emb_path.fpath, mmap_mode="r")
-        encoder_embeddings = feature["encoder_embeddings"]
+        encoder_embeddings = feature["encoder_embeddings"][-1]
         decoder_embeddings = feature["decoder_embeddings"][layer]
         enc_features.append(encoder_embeddings)
         dec_features.append(decoder_embeddings)
@@ -81,7 +81,6 @@ def main(
         run_ids = np.repeat(np.arange(N_RUNS), lang_runs)
 
         for sub in tqdm(SUBS[lang], desc="sub ", leave=False, ncols=80, miniters=15):
-
             output_path = Path(
                 root=f"results/encoding-banded/{space}",
                 sub=sub,
@@ -89,8 +88,6 @@ def main(
                 datatype=f"{modelname}{suffix}",
                 ext="npz",
             )
-            # if output_path.isfile():
-            #     continue
 
             X = np.hstack((enc_features, dec_features))
             Y = get_sub_bold(sub, lang, space, **kwargs)
