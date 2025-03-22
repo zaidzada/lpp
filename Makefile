@@ -96,7 +96,7 @@ bert_embs:
 	python code/features_bert.py -l EN -a bert-english -m google-bert/bert-base-uncased
 	python code/features_bert.py -l CN -a bert-chinese -m google-bert/bert-base-chinese
 	python code/features_bert.py -l FR -a bert-french -m dbmdz/bert-base-french-europeana-cased
-	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-uncased
+	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-cased
 
 # large takes ~20 min, medium ~10 min
 whisper_embs:
