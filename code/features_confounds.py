@@ -110,6 +110,14 @@ def get_confounds(transcript_df: pd.DataFrame, audio_path: str | Path, **kwargs)
     for name, value in motion_confounds.items():
         confounds[name] = value
 
+    # confounds = {}
+    # for name, value in transcript_confounds.items():
+    #     confounds[name] = value
+    # for name, value in acoustic_confounds.items():
+    #     confounds[name] = value
+    # for name, value in motion_confounds.items():
+    #     confounds[name] = value
+
     return confounds
 
 
@@ -141,6 +149,7 @@ def main(language: list[str], **kwargs):
 
             confounds_df = pd.DataFrame(confounds)
 
+            # output_path.update(task=f"lpp{language}", run=f"{run}", desc="raw")
             output_path.update(task=f"lpp{language}", run=f"{run}")
             output_path.mkdirs()
             confounds_df.to_csv(output_path, sep="\t")

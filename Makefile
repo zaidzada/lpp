@@ -1,6 +1,6 @@
 install:
 	conda create -n lpp -c conda-forge datalad
-	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen
+	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen plotly umap-learn
 	# TODO install surfplot latest version from GitHub
 	conda install mesalib --channel conda-forge --override-channels --freeze-installed
 	# NOTE: search for vtk using `conda search vtk` and then find the build with omesa
@@ -151,10 +151,13 @@ encode_bert_afni:
 	python code/encoding.py -m bert-english -l EN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 encode_bert_multi:
-	python code/encoding.py -m "bert-multi" --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-
+	# sbatch --job-name=mlt --mem=8G --time=70 --array=1-111 code/slurm.sh -- code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	sbatch --job-name=mlt --mem=8G --time=70 --array=1-111 code/slurm.sh -- code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --target-languages gaz ibo kir lug luo lvs mlt nno nob nya pes sna som uzn yue zlm zul
+	# python code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --target-languages zz0 -s EN
+	
 
 # evaluate encoding across languages
 # --------------------------------

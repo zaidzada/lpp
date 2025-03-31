@@ -2,7 +2,7 @@
 #SBATCH --nodes=1                # node count
 #SBATCH --ntasks=1               # total number of tasks across all nodes
 #SBATCH --cpus-per-task=1        # cpu-cores per task (>1 if multi-threaded tasks)
-#SBATCH -o 'logs/%A-%x.log'
+#SBATCH -o 'logs/%A-%x_%a.log'
 
 source /usr/share/Modules/init/bash
 module load anaconda3/2024.6
@@ -17,7 +17,7 @@ echo "${CONDA_PROMPT_MODIFIER}SLURM_ARRAY_TASK_ID: $SLURM_ARRAY_TASK_ID"
 echo "${CONDA_PROMPT_MODIFIER}python: $(which python)"
 echo "${CONDA_PROMPT_MODIFIER}Start time:" `date`
 
-# export TQDM_DISABLE=1
+export TQDM_DISABLE=1
 export TOKENIZERS_PARALLELISM=false
 export HF_ACCESS_TOKEN=""
 

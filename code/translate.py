@@ -2,6 +2,7 @@
 
 https://en.wikipedia.org/wiki/List_of_ISO_639-2_codes
 https://github.com/huggingface/transformers/blob/7c233980f4a8b8d4a8426e2072cb9dcdfaefc4f7/src/transformers/models/seamless_m4t/convert_fairseq2_to_hf.py#L38
+https://github.com/facebookresearch/seamless_communication/blob/90e2b57ac4d82fa2bfaa25caeffe39ceb8b2ebec/docs/m4t/README.md
 https://github.com/google-research/bert/blob/master/multilingual.md
 """
 

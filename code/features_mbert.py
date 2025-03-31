@@ -8,12 +8,18 @@ from util.path import Path
 
 torch.set_grad_enabled(False)
 
-# Failed:
-
+# Failed creating mBERT features for, likely due to bad translation:
+# ASM 3
+# AZJ 5
+# FUV 9
 # HYE 4
 # KAT 4
 # KHK 6
+# MAI 5
+# MNI 3
 # MYA 5
+# ORY
+# SAT 1
 # PAN 7
 
 
@@ -39,7 +45,11 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
 
         lang = lang.upper()
         output_path = Path(
-            root=f"mats/{model_alias}/{lang}", task="lppXX", run="X", ext="npy"
+            root=f"mats/{model_alias}/{lang}",
+            task=f"lpp{lang}",
+            # root=f"mats/{model_alias}/ZZ1", task="lppZZ1",
+            run="",
+            ext="npy",
         )
 
         transcripts = []
@@ -51,6 +61,16 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
             transcript = transcript.to_frame("token_id")
             transcript.reset_index(names="sentence_index", inplace=True)
             transcript = transcript.explode("token_id", ignore_index=True)
+
+            # controls:
+            # transcript["token_id"] = np.roll(
+            #     transcript["token_id"].to_numpy(), len(transcript) // 2
+            # )
+            # transcript["token_id"] = (
+            #     transcript["token_id"].to_numpy().astype(int)
+            #     + tokenizer.vocab_size // 2
+            # ) % tokenizer.vocab_size
+
             transcript["hftoken"] = transcript["token_id"].apply(
                 tokenizer.convert_ids_to_tokens
             )
@@ -75,9 +95,6 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
                         + [sep_token_id]
                     ]
                 )
-                # position_ids = model.embeddings.position_ids[:, : example.shape[1]]
-                # position_embs = model.embeddings.position_embeddings(position_ids)
-                # position_states = position_embs[:, -len(sentence) - 1 : -1, :]
 
                 if example.shape[-1] > 512:
                     print(lang, run)
@@ -93,7 +110,7 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
 
             embeddings = np.concatenate(states, axis=1)
 
-            output_path.update(task=f"lpp{lang}", run=f"{run}")
+            output_path.update(run=f"{run}")
             output_path.mkdirs()
             np.save(output_path, embeddings)
 

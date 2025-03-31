@@ -4,10 +4,12 @@ import json
 import warnings
 from collections import defaultdict
 
+import joblib
 import nibabel as nib
 import numpy as np
 import pandas as pd
 import torch
+import sklearn
 from himalaya.backend import set_backend
 from himalaya.kernel_ridge import KernelRidgeCV
 from himalaya.ridge import RidgeCV
@@ -35,6 +37,7 @@ from voxelwise_tutorials.delayer import Delayer
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 torch.set_grad_enabled(False)
+sklearn.set_config(assume_finite=True)
 
 
 def get_sub_bold(sub: str, lang: str, space: str, **kwargs) -> np.ndarray:
@@ -84,7 +87,7 @@ def get_whisper_features(lang: str, modelname: str, **kwargs) -> np.ndarray:
         features.append(tr_feature)
 
     features = np.vstack(features)
-    return features
+    return None, features
 
 
 def get_transcript_features(
@@ -94,7 +97,7 @@ def get_transcript_features(
     emb_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", run="X", ext="npy")
     transcript_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", ext="csv")
 
-    cols = ["word_idx", "word", "lemma", "onset", "offset", "section"]
+    cols = ["word_idx", "word", "lemma", "onset", "offset", "section", "sentence_index"]
     df_transcript = pd.read_csv(transcript_path, usecols=cols)
 
     features = []
@@ -120,7 +123,7 @@ def get_transcript_features(
     if downsample:
         features = downsample_features(lang, transcript, features)
 
-    return features
+    return transcript, features
 
 
 def downsample_features(language, transcript_df, features):
@@ -186,6 +189,14 @@ def main(
     if device == "cuda":
         set_backend("torch_cuda")
 
+    output_path = Path(
+        root=f"results/encoding/{space}",
+        sub="",
+        layer=str(layer),
+        datatype=f"{modelname}{suffix}",
+        ext="npz",
+    )
+
     masker = NiftiMasker(
         mask_img="mats/tpl-MNIColin27native_desc-brain_mask.nii.gz"
     ).fit()
@@ -196,10 +207,10 @@ def main(
             reference, modelname, layer=layer, downsample=False
         )
 
-    for lang in tqdm(language, desc="lang"):
+    for lang in tqdm(language, desc="lang", ncols=80):
 
         if reference is None:
-            features = get_features(lang, modelname, layer=layer)
+            _, features = get_features(lang, modelname, layer=layer)
         else:
             # align reference's features with `lang`
             _, features = rereference_features(lang, reference, reference_features)
@@ -207,7 +218,10 @@ def main(
         lang_runs = TRIAL_TRS[lang]
         run_ids = np.repeat(np.arange(N_RUNS), lang_runs)
 
-        for sub in tqdm(SUBS[lang], desc="sub ", leave=False):
+        for sub in tqdm(SUBS[lang], desc="sub ", leave=False, ncols=80):
+
+            output_path.update(sub=sub)
+            output_path.mkdirs()
 
             X = features
             Y = get_sub_bold(sub, lang, space, **kwargs)
@@ -230,8 +244,7 @@ def main(
             result = {}
             results = defaultdict(list)
             cv = LeaveOneGroupOut()
-            i = 0
-            for train_index, test_index in cv.split(X, Y, run_ids):
+            for k, (train_index, test_index) in enumerate(cv.split(X, Y, run_ids)):
                 X_train, X_test = X[train_index], X[test_index]
                 Y_train, Y_test = Y[train_index], Y[test_index]
 
@@ -240,20 +253,15 @@ def main(
                 Y_preds = pipeline.predict(X_test)
                 scores = correlation_score(Y_test, Y_preds)
                 results["cv_scores"].append(scores.numpy(force=True))
-                result[f"preds_run-{i}"] = Y_preds.numpy(force=True)
-                i += 1
+                result[f"preds_run-{k}"] = Y_preds.numpy(force=True)
+
+                model_path = output_path.copy()
+                model_path.update(sub=sub, desc=str(k), suffix="model", ext=".pkl")
+                joblib.dump(pipeline, model_path.fpath)
 
             result["cv_scores"] = np.stack(results["cv_scores"])
 
             # save
-            output_path = Path(
-                root=f"results/encoding/{space}",
-                sub=sub,
-                layer=str(layer),
-                datatype=f"{modelname}{suffix}",
-                ext="npz",
-            )
-            output_path.mkdirs()
             np.savez(output_path, **result)
 
 
