@@ -18,10 +18,6 @@ TRIAL_TRS = {
 RUN_SENTS = [152, 300, 509, 674, 855, 1072, 1276, 1441, 1649]
 RUN_SENT_SLICES = [slice(a, b) for a, b in zip([0] + RUN_SENTS[:-1], RUN_SENTS)]
 
-    # ['Once', 'when', 'I', 'was', 'six', 'years', 'old', 'I', 'saw', 'a', 'magnificent', 'picture', 'in', 'a', 'book', 'about', 'the', 'primeval', 'forest', 'called', '"Real', 'Life', 'Stories."']
-    # ['Lorsque', "j'", 'avais', 'six', 'ans', "j'", 'ai', 'vu', 'une', 'fois', 'une', 'magnifique', 'image', 'dans', 'un', 'livre', 'sur', 'la', 'forêt', 'vierge', 'qui', "s'", 'appelait', '"Histoires', 'Vécues."']
-
-
 SUBS_EN = (
     "EN057",
     "EN058",

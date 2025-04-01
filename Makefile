@@ -1,6 +1,6 @@
 install:
 	conda create -n lpp -c conda-forge datalad
-	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen plotly umap-learn
+	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen plotly umap-learn openai
 	# TODO install surfplot latest version from GitHub
 	conda install mesalib --channel conda-forge --override-channels --freeze-installed
 	# NOTE: search for vtk using `conda search vtk` and then find the build with omesa
