@@ -1,6 +1,6 @@
 install:
 	conda create -n lpp -c conda-forge datalad
-	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen plotly umap-learn openai
+	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen plotly umap-learn openai spacy
 	# TODO install surfplot latest version from GitHub
 	conda install mesalib --channel conda-forge --override-channels --freeze-installed
 	# NOTE: search for vtk using `conda search vtk` and then find the build with omesa
@@ -14,6 +14,13 @@ fetch:
 	# rsync -av 'zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/sub-CN021'  ds003643/derivatives/
 	# rsync -av zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/tedana-warped/  ds003643/derivatives/fmriprep/derivatives/tedana/
 	# rsync -av -n --include='*/' --include="*space-MNI152NLin2009cAsym_desc-brain_mask.nii.gz" --exclude="*" zzada@scotty.pni.princeton.edu:/jukebox/scratch/zzada/lpp/ds003643/derivatives/fmriprep  derivatives/
+
+# transcribe
+transcribe:
+	# conda activate whisperx
+	whisperx --model large-v3 --language en --output_dir ds003643/annotation/whisperx ds003643/stimuli/task-lppEN_section*.wav 
+	whisperx --model large-v3 --language zh --output_dir ds003643/annotation/whisperx ds003643/stimuli/task-lppCN_section*.wav 
+	whisperx --model large-v3 --language fr --output_dir ds003643/annotation/whisperx ds003643/stimuli/task-lppFR_section*.wav 
 
 # confound regression
 # ---------------------
