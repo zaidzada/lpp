@@ -76,13 +76,6 @@ def main(
                 group_data = load_bold(group_path)
             # group_data = phase_randomize(group_data)  # control
 
-            # # this removes confounds at the TR level
-            # confound_path = Path(
-            #     root="mats/confounds", task=f"lpp{group_lang}", run=run + 1, ext=".tsv"
-            # )
-            # group_confounds = pd.read_csv(confound_path, sep="\t", index_col=0)
-            # group_data = get_residuals(group_data, group_confounds.to_numpy())
-
             group_df = get_aligned_transcript(group_lang)
             group_df["onset"] += 6  # to account for HRF
             group_df["TR"] = group_df.onset.divide(TR).apply(np.floor).apply(int)
@@ -155,7 +148,7 @@ def main(
                     output_path = bold_path.copy()
                     del output_path["layer"]
                     output_path.update(
-                        root="results/enc-sentence",
+                        root="results/encoding-sentence",
                         run=f"{run:02d}",
                         group=group_lang,
                         suffix="encoding",

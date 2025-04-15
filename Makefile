@@ -100,16 +100,29 @@ align:
 # feature and embedding extraction
 # --------------------------------
 bert_embs:
-	python code/features_bert.py -l EN -a bert-english -m google-bert/bert-base-uncased
+	python code/features_bert.py -l EN -a bert-english -m google-bert/bert-base-cased
 	python code/features_bert.py -l CN -a bert-chinese -m google-bert/bert-base-chinese
 	python code/features_bert.py -l FR -a bert-french -m dbmdz/bert-base-french-europeana-cased
 	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-cased
+	python code/features_bert.py -a bert-untrained -m google-bert/bert-base-multilingual-cased --untrained
+
+# 10 min each
+mbert_embs:
+	python code/features_mbert.py -l ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
+	# python code/features_mbert.py --untrained -a bert-untrained -l ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
+
+# AMH and SOM not in BERT
+# ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
+translate:
+	python code/gpt_translate.py -l ...
 
 # large takes ~20 min, medium ~10 min
+# needs 16G mem at least
 whisper_embs:
 	python code/features_whisper.py -m 'openai/whisper-large-v3' -a whisper-large
-	python code/features_whisper.py -m 'openai/whisper-medium' -a whisper-medium
-	python code/features_whisper.py -m 'openai/whisper-medium.en' -a whisper-english -l EN
+	python code/features_whisper.py -m 'openai/whisper-large-v3' -a whisper-untrained --untrained
+	# python code/features_whisper.py -m 'openai/whisper-medium' -a whisper-medium
+	# python code/features_whisper.py -m 'openai/whisper-medium.en' -a whisper-english -l EN
 
 seamless:
 	python code/features_seamless.py -m facebook/seamless-m4t-v2-large -a seamless-large
@@ -117,22 +130,6 @@ seamless:
 bert_embs_across:
 	python code/bert-across.py --input-language FR --model-language EN
 	python code/bert-across.py --input-language EN --model-language FR
-
-translate:
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l afr amh arb ary arz asm azj
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l bel ben bos bul cat ceb ces
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l ckb cmn cmn_Hant cym dan deu ell
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l eng est eus fin fra fuv gaz
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l gle glg guj heb hin hrv hun
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l hye ibo ind isl ita jav jpn
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l kan kat kaz khk khm kir kor
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l lao lit lug luo lvs mai mal
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l mar mkd mlt mni mya nld nno
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l nob npi nya ory pan pbt pes
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l pol por ron rus sat slk slv
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l sna snd som spa srp swe swh
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l tam tel tgk tgl tha tur ukr
-	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l urd uzn vie yor yue zlm zul
 
 # encoding
 # --------------------------------
@@ -145,25 +142,15 @@ encode_spectral:
 encode_spectral_afni:
 	python code/encoding.py -m spectral --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
-encode_bert:
-	python code/encoding.py -m bert-english -l EN --layer=11 --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
-	python code/encoding.py -m bert-chinese -l CN --layer=11 --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
-	python code/encoding.py -m bert-french -l FR --layer=11 --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
-	python code/encoding.py -m bert-english -l EN --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
-	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
-	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --desc schaefer1k --numpy
-
 # took 60 min
-encode_bert_afni:
+encode_bert:
 	python code/encoding.py -m bert-english -l EN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --save-model
 
 encode_bert_multi:
-	# sbatch --job-name=mlt --mem=8G --time=70 --array=1-111 code/slurm.sh -- code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	sbatch --job-name=mlt --mem=8G --time=70 --array=1-111 code/slurm.sh -- code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --target-languages gaz ibo kir lug luo lvs mlt nno nob nya pes sna som uzn yue zlm zul
-	# python code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --target-languages zz0 -s EN
+	sbatch --job-name=mlt --mem=8G --time=100 --array=0-111 code/slurm.sh -- code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -t ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
 	
 
 # evaluate encoding across languages
@@ -183,7 +170,7 @@ encode_sents:
 encode_whisper_afni:
 	sbatch --job-name=enc --mem=8G --time=06:05:00 --gres=gpu:1 code/slurm.sh -- \
 		code/encoding_banded.py -m whisper-large --layer=16 -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	sbatch --job-name=enc --mem=8G --time=04:45:00 --gres=gpu:1 code/slurm.sh -- \
+	sbatch --job-name=enc --mem=10G --time=04:45:00 --gres=gpu:1 code/slurm.sh -- \
 		code/encoding_banded.py -m whisper-large --layer=16 -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	sbatch --job-name=enc --mem=8G --time=03:45:00 --gres=gpu:1 code/slurm.sh -- \
 		code/encoding_banded.py -m whisper-large --layer=16 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
@@ -197,4 +184,22 @@ encode_seamless_afni:
 		code/encoding_banded.py -m seamless-large --layer=12 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 # tplnew = image.resample_to_img("mats/tpl-MNIColin27_desc-brain_mask.nii.gz", bold_path, interpolation="nearest", copy_header=True, force_resample=False)
+
+# OLD STUFF
+# ---------
+translate_seamless:
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l afr amh arb ary arz asm azj
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l bel ben bos bul cat ceb ces
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l ckb cmn cmn_Hant cym dan deu ell
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l eng est eus fin fra fuv gaz
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l gle glg guj heb hin hrv hun
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l hye ibo ind isl ita jav jpn
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l kan kat kaz khk khm kir kor
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l lao lit lug luo lvs mai mal
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l mar mkd mlt mni mya nld nno
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l nob npi nya ory pan pbt pes
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l pol por ron rus sat slk slv
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l sna snd som spa srp swe swh
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l tam tel tgk tgl tha tur ukr
+	sbatch --job-name=trs --mem=8G --time=02:00:00 --gres=gpu:1 --partition=mig code/slurm.sh -- code/translate.py -l urd uzn vie yor yue zlm zul
 

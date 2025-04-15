@@ -80,7 +80,9 @@ def one_subject(
     result = {}
     results = defaultdict(list)
     cv = LeaveOneGroupOut()
-    for k, (_, test_index) in enumerate(cv.split(Y, Y, run_ids)):
+    for k, (_, test_index) in tqdm(
+        enumerate(cv.split(Y, Y, run_ids)), total=9, ncols=80, mininterval=10
+    ):
         Y_test = Y[test_index]
 
         # 1. reduce test bold to sentence level
@@ -117,7 +119,7 @@ def one_subject(
             desc=f"tgt{k}",
             ncols=80,
             mininterval=5,
-            disable=len(target_languages) == 1,
+            disable=True,  # len(target_languages) == 1,
         ):
             target_lang = target_lang.upper()
             target_df = pd.read_csv(
@@ -131,8 +133,11 @@ def one_subject(
 
             target_embs = target_np[layer]
 
-            target_df = target_df[target_df["section"] == test_run + 1]
-            sentence_slices = target_df.groupby("sentence_index")["word_idx"].apply(
+            run_df = target_df[target_df["section"] == test_run + 1].reset_index(
+                drop=True
+            )
+            run_df.reset_index(names="word_index", inplace=True)
+            sentence_slices = run_df.groupby("sentence_index")["word_index"].apply(
                 lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1)
             )
 
@@ -154,7 +159,7 @@ def one_subject(
         sub=subject,
         layer=str(layer),
         datatype=f"{modelname}{suffix}",
-        desc="diff",  # NOTE
+        desc="mbert",
         suffix="scores",
         ext="npz",
     )
@@ -178,8 +183,6 @@ if __name__ == "__main__":
         "-t",
         "--target-languages",
         nargs="+",
-        choices=SEAMLESS_LANG_CODES,
-        default=SEAMLESS_BERT_DIFF,
     )
     parser.add_argument("--suffix", default="")
     _args = parser.parse_args()

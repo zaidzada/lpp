@@ -77,11 +77,17 @@ def punctuate_per_sentence(
 
             if new_sentence := result.get("result"):
                 if len(new_sentence) != len(sentence):
-                    result = None
+                    # result = None
+                    result = {"result": sentence}
+                    result["result"][-1] += "。"
 
         except Exception as e:
             print("ERROR", sentence)
             print(e)
+
+            # manual fix
+            result = {"result": sentence}
+            result["result"][-1] += "。"
 
         if result is None:
             print("\nBreaking. Problem with sentence:")
@@ -91,7 +97,7 @@ def punctuate_per_sentence(
             print(len(sentence), len(bad_result.get("result")))
             print("Fix it and set result = dict(result=[...]) and continue.")
             print("result = {'result':")
-            breakpoint()
+            # breakpoint()
             print(len(sentence), len(result["result"]))
 
         punctuated_sentences.append(result)
@@ -110,7 +116,7 @@ def main(language: str, modelname: str, **kwargs):
     )
     output_path.mkdirs()
 
-    for run in tqdm(RUNS[6:], ncols=80):
+    for run in tqdm(RUNS[7:], ncols=80):  # NOTE 7
 
         run_df = transcript_df[transcript_df["section"] == run]
         sentences = run_df.groupby("sentence_index")["word"].apply(list).to_list()
@@ -128,7 +134,7 @@ def main(language: str, modelname: str, **kwargs):
         new_word_df = new_sentence_df.explode("sentence")
         new_word_df.reset_index(drop=True, inplace=True)
         old_df = run_df.copy()
-        breakpoint()
+        # breakpoint()
         old_df["word"] = new_word_df["sentence"].to_list()
         old_df.drop(["lemma"], axis=1, inplace=True)
         output_path.update(run=run, suffix="word", ext="csv")

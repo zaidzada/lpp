@@ -1,6 +1,5 @@
 """Encoding"""
 
-import json
 import warnings
 from collections import defaultdict
 
@@ -8,8 +7,8 @@ import joblib
 import nibabel as nib
 import numpy as np
 import pandas as pd
-import torch
 import sklearn
+import torch
 from himalaya.backend import set_backend
 from himalaya.kernel_ridge import KernelRidgeCV
 from himalaya.ridge import RidgeCV
@@ -32,7 +31,6 @@ from util.constants import (
 )
 from util.path import Path
 from util.subject import get_bold_path, load_bold
-from util.transcript import get_transcript
 from voxelwise_tutorials.delayer import Delayer
 
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -97,7 +95,7 @@ def get_transcript_features(
     emb_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", run="X", ext="npy")
     transcript_path = Path(root=f"mats/{modelname}", task=f"lpp{lang}", ext="csv")
 
-    cols = ["word_idx", "word", "lemma", "onset", "offset", "section", "sentence_index"]
+    cols = ["word_idx", "word", "onset", "offset", "section", "sentence_index"]
     df_transcript = pd.read_csv(transcript_path, usecols=cols)
 
     features = []
@@ -151,38 +149,15 @@ def get_features(lang: str, modelname: str, **kwargs) -> np.ndarray:
         return get_transcript_features(lang, modelname, **kwargs)
 
 
-def rereference_features(language: str, reference: str, reference_features):
-
-    with open(f"mats/align_{language}_{reference}.json", "r") as fp:
-        align_dict = json.load(fp)
-
-    transcript = get_transcript(language)
-
-    t1i = np.array(list(map(int, align_dict.keys())))
-    aligned_transcript = transcript.loc[t1i]
-    aligned_transcript.reset_index(drop=True, inplace=True)
-
-    aligned_features = []
-    for value in align_dict.values():
-        aligned_features.append(reference_features[value].mean(0))
-    aligned_features = np.stack(aligned_features)
-
-    aligned_features = downsample_features(
-        language, aligned_transcript, aligned_features
-    )
-
-    return aligned_transcript, aligned_features
-
-
 def main(
     language: list[str],
     modelname: str,
     space: str,
     layer: int,
-    reference: str,
     alphas: list[float],
     suffix: str,
     device: str,
+    save_model: bool,
     **kwargs,
 ):
 
@@ -202,18 +177,9 @@ def main(
     ).fit()
     affine = nib.load(masker.mask_img).affine
 
-    if reference is not None:
-        reference_features = get_transcript_features(
-            reference, modelname, layer=layer, downsample=False
-        )
-
     for lang in tqdm(language, desc="lang", ncols=80):
 
-        if reference is None:
-            _, features = get_features(lang, modelname, layer=layer)
-        else:
-            # align reference's features with `lang`
-            _, features = rereference_features(lang, reference, reference_features)
+        _, features = get_features(lang, modelname, layer=layer)
 
         lang_runs = TRIAL_TRS[lang]
         run_ids = np.repeat(np.arange(N_RUNS), lang_runs)
@@ -255,13 +221,12 @@ def main(
                 results["cv_scores"].append(scores.numpy(force=True))
                 result[f"preds_run-{k}"] = Y_preds.numpy(force=True)
 
-                model_path = output_path.copy()
-                model_path.update(sub=sub, desc=str(k), suffix="model", ext=".pkl")
-                joblib.dump(pipeline, model_path.fpath)
+                if save_model:
+                    model_path = output_path.copy()
+                    model_path.update(sub=sub, desc=str(k), suffix="model", ext=".pkl")
+                    joblib.dump(pipeline, model_path.fpath)
 
             result["cv_scores"] = np.stack(results["cv_scores"])
-
-            # save
             np.savez(output_path, **result)
 
 
@@ -277,10 +242,10 @@ if __name__ == "__main__":
     parser.add_argument("--hemi", type=str)
     parser.add_argument("--numpy", action="store_true")
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
-    parser.add_argument("-r", "--reference", choices=LANGS)
     parser.add_argument("--suffix", default="")
     parser.add_argument("--device", default="cpu")
     parser.add_argument("--force-cpu", action="store_true")
+    parser.add_argument("--save-model", action="store_true")
     parser.add_argument("--alphas", default=np.logspace(0, 19, 20))
     _args = parser.parse_args()
 

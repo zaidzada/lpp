@@ -41,7 +41,7 @@ def get_features(lang: str, modelname: str, layer: int, **kwargs) -> np.ndarray:
     enc_features = np.vstack(enc_features)
     dec_features = np.vstack(dec_features)
 
-    cols = ["word_idx", "word", "lemma", "onset", "offset", "section"]
+    cols = ["word_idx", "word", "onset", "offset", "section"]
     transcript_df = pd.read_csv(transcript_path, usecols=cols)
 
     ds_enc_features = downsample_features(lang, transcript_df, enc_features)

@@ -4,7 +4,7 @@ import numpy as np
 import pandas as pd
 import torch
 from tqdm import tqdm
-from transformers import AutoModel, AutoProcessor, AutoTokenizer
+from transformers import AutoConfig, AutoModel, AutoProcessor, AutoTokenizer, set_seed
 from util.audio import load_audio
 from util.constants import CN, EN, FR, LANGS, RUNS
 from util.path import Path
@@ -89,7 +89,14 @@ def whisper(
     )
 
 
-def main(language: list[str], modelname: str, model_alias: str, device: str, **kwargs):
+def main(
+    language: list[str],
+    modelname: str,
+    model_alias: str,
+    untrained: bool,
+    device: str,
+    **kwargs,
+):
 
     if model_alias is None:
         model_alias = modelname.split("/")[-1]
@@ -98,7 +105,13 @@ def main(language: list[str], modelname: str, model_alias: str, device: str, **k
     print("Loading model...")
     processor = AutoProcessor.from_pretrained(modelname)
     tokenizer = AutoTokenizer.from_pretrained(modelname, add_prefix_space=True)
-    model = AutoModel.from_pretrained(modelname, output_hidden_states=True)
+
+    if untrained:
+        set_seed(42)
+        config = AutoConfig.from_pretrained(modelname, output_hidden_states=True)
+        model = AutoModel.from_config(config)
+    else:
+        model = AutoModel.from_pretrained(modelname, output_hidden_states=True)
 
     print(
         f"Model : {modelname}"
@@ -159,6 +172,7 @@ if __name__ == "__main__":
     parser.add_argument("-a", "--model-alias", required=True)
     parser.add_argument("-l", "--language", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("--device", default="cpu")
+    parser.add_argument("--untrained", action="store_true")
     parser.add_argument("--force-cpu", action="store_true")
     _args = parser.parse_args()
 
