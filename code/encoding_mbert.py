@@ -15,17 +15,7 @@ from himalaya.scoring import correlation_score
 from nilearn.maskers import NiftiMasker
 from sklearn.model_selection import LeaveOneGroupOut
 from tqdm import tqdm
-from util.constants import (
-    LANGS,
-    N_RUNS,
-    SEAMLESS_BERT_DIFF,
-    SEAMLESS_BERT_INTERSECTION,
-    SEAMLESS_LANG_CODES,
-    SUBS,
-    SUBS_FLAT,
-    TR,
-    TRIAL_TRS,
-)
+from util.constants import LANGS, N_RUNS, SUBS, SUBS_FLAT, TR, TRIAL_TRS
 from util.path import Path
 from util.transcript import get_aligned_transcript
 

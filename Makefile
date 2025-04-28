@@ -69,23 +69,23 @@ group_ted:
 # calc ISC
 # -----------
 isc_fs:
-	python code/isc-temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
-	python code/isc-temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	python code/isc_temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned
+	python code/isc_temporal.py --space fsaverage6 --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
 
 isc_afni:
-	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni
-	python code/isc-temporal.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	python code/isc-temporal.py --space MNIColin27native --root ds003643/derivatives/afni/derivatives/cleaned
-	python code/isc-temporal.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --numpy
+	python code/isc_temporal.py --space MNIColin27 --root ds003643/derivatives/afni
+	python code/isc_temporal.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/isc_temporal.py --space MNIColin27native --root ds003643/derivatives/afni/derivatives/cleaned
+	python code/isc_temporal.py --space MNIColin27 --root ds003643/derivatives/afni/derivatives/downsampled --numpy
 
 isc_ted:
-	python code/isc-temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
-	python code/isc-temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled --numpy
+	python code/isc_temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana
+	python code/isc_temporal.py --space MNI152NLin2009cAsym --root ds003643/derivatives/fmriprep/derivatives/tedana/derivatives/downsampled --numpy
 
 isc_sentence:
-	python code/isc-sentence.py --space MNIColin27native --desc preproc --root ds003643/derivatives/afni --numpy
-	python code/isc-sentence.py --space MNIColin27 --desc schaefer1k --root ds003643/derivatives/afni/derivatives/downsampled --numpy
-	python code/isc-sentence.py --space schaefer1k --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
+	python code/isc_sentence.py --space MNIColin27native --desc preproc --root ds003643/derivatives/afni --numpy
+	python code/isc_sentence.py --space MNIColin27 --desc schaefer1k --root ds003643/derivatives/afni/derivatives/downsampled --numpy
+	python code/isc_sentence.py --space schaefer1k --root ds003643/derivatives/fmriprep/derivatives/cleaned/derivatives/downsampled
 
 
 # align langs
@@ -167,20 +167,23 @@ encode_bert_multi:
 encode_bert_multi_untrained:
 	sbatch --job-name=mlt --mem=8G --time=100 --array=0-111 code/slurm.sh -- code/encoding_mbert.py -m bert-multi --layer=11 --target-modelname bert-untrained --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -t ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
 	
+encode_bert_multi_token:
+	python code/encoding_mbert_token.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy
 
 # evaluate encoding across languages
 # --------------------------------
 
 # takes less than 15 min
 encode_sents:
-	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
-	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spectral
-	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper
-	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper-english --source-lang EN
+	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
+	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m mBERT
+	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spectral
+	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper
+	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper-english --source-lang EN
 
 # takes less than 15 min
 encode_sents_untrained:
-	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT-untrained
+	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT-untrained
 
 
 # encoding multiple feature spaces
