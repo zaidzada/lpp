@@ -18,9 +18,9 @@ fetch:
 # transcribe
 transcribe:
 	# conda activate whisperx
-	whisperx --model large-v3 --language en --output_dir ds003643/annotation/whisperx ds003643/stimuli/task-lppEN_section*.wav 
-	whisperx --model large-v3 --language zh --output_dir ds003643/annotation/whisperx ds003643/stimuli/task-lppCN_section*.wav 
-	whisperx --model large-v3 --language fr --output_dir ds003643/annotation/whisperx ds003643/stimuli/task-lppFR_section*.wav 
+	whisperx --model large-v3 --language en --output_dir --return_char_alignments  --output_format json ds003643/annotation/whisperx ds003643/stimuli/task-lppEN_section*.wav 
+	whisperx --model large-v3 --language zh --output_dir --return_char_alignments  --output_format json ds003643/annotation/whisperx ds003643/stimuli/task-lppCN_section*.wav 
+	whisperx --model large-v3 --language fr --output_dir --return_char_alignments  --output_format json ds003643/annotation/whisperx ds003643/stimuli/task-lppFR_section*.wav 
 
 # confound regression
 # ---------------------
@@ -104,7 +104,12 @@ bert_embs:
 	python code/features_bert.py -l CN -a bert-chinese -m google-bert/bert-base-chinese
 	python code/features_bert.py -l FR -a bert-french -m dbmdz/bert-base-french-europeana-cased
 	python code/features_bert.py -a bert-multi -m google-bert/bert-base-multilingual-cased
-	python code/features_bert.py -a bert-untrained -m google-bert/bert-base-multilingual-cased --untrained
+
+bert_embs_untrained:
+	python code/features_bert.py -l EN -a bert-en-untrained -m google-bert/bert-base-cased --untrained
+	python code/features_bert.py -l CN -a bert-cn-untrained -m google-bert/bert-base-chinese --untrained
+	python code/features_bert.py -l FR -a bert-fr-untrained -m dbmdz/bert-base-french-europeana-cased --untrained
+	# python code/features_bert.py -a bert-untrained -m google-bert/bert-base-multilingual-cased --untrained
 
 # 10 min each
 mbert_embs:
@@ -149,18 +154,33 @@ encode_bert:
 	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --save-model
 
+# took 60 min
+encode_bert_untrained:
+	python code/encoding.py -m bert-en-untrained -l EN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-fr-untrained -l FR --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-cn-untrained -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	# python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --save-model
+
 encode_bert_multi:
-	sbatch --job-name=mlt --mem=8G --time=100 --array=0-111 code/slurm.sh -- code/encoding_mbert2.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -t ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
+	sbatch --job-name=mlt --mem=8G --time=100 --array=0-111 code/slurm.sh -- code/encoding_mbert.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -t ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
+
+encode_bert_multi_untrained:
+	sbatch --job-name=mlt --mem=8G --time=100 --array=0-111 code/slurm.sh -- code/encoding_mbert.py -m bert-multi --layer=11 --target-modelname bert-untrained --space MNIColin27native --root ds003643/derivatives/afni --desc preproc -t ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
 	
 
 # evaluate encoding across languages
 # --------------------------------
+
 # takes less than 15 min
 encode_sents:
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spectral
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper
 	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper-english --source-lang EN
+
+# takes less than 15 min
+encode_sents_untrained:
+	python code/encoding-sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT-untrained
 
 
 # encoding multiple feature spaces

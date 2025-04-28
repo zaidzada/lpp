@@ -78,7 +78,7 @@ def main(
                 # position_ids = model.embeddings.position_ids[:, : example.shape[1]]
                 # position_embs = model.embeddings.position_embeddings(position_ids)
                 # position_states = position_embs[:, -len(sentence) - 1 : -1, :]
-                breakpoint()
+                # breakpoint()
 
                 outputs = model(input_ids=example.to(device))
                 sentence_states = [

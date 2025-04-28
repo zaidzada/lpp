@@ -15,6 +15,12 @@ from util.transcript import get_aligned_transcript
 
 LANG2MODEL = {
     "uBERT": {EN: "bert-english", CN: "bert-chinese", FR: "bert-french", "layer": 11},
+    "uBERT-untrained": {
+        EN: "bert-en-untrained",
+        CN: "bert-cn-untrained",
+        FR: "bert-fr-untrained",
+        "layer": 11,
+    },
     "spectral": {EN: "spectral", CN: "spectral", FR: "spectral", "layer": "None"},
     "mBERT": {EN: "bert-multi", CN: "bert-multi", FR: "bert-multi", "layer": 11},
     "whisper": {

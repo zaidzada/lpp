@@ -106,26 +106,30 @@ def main(
     processor = AutoProcessor.from_pretrained(modelname)
     tokenizer = AutoTokenizer.from_pretrained(modelname, add_prefix_space=True)
 
-    if untrained:
-        set_seed(42)
-        config = AutoConfig.from_pretrained(modelname, output_hidden_states=True)
-        model = AutoModel.from_config(config)
-    else:
+    if not untrained:
         model = AutoModel.from_pretrained(modelname, output_hidden_states=True)
-
-    print(
-        f"Model : {modelname}"
-        f"Model class : {type(model)}"
-        f"\nLayers: {model.config.num_hidden_layers}"
-        f"\nEmbDim: {model.config.hidden_size}"
-    )
-    model = model.eval()
-    model = model.to(device)
+        print(
+            f"Model : {modelname}"
+            f"Model class : {type(model)}"
+            f"\nLayers: {model.config.num_hidden_layers}"
+            f"\nEmbDim: {model.config.hidden_size}"
+        )
+        model = model.eval()
+        model = model.to(device)
 
     audio_path = Path(root="ds003643/stimuli", task="lppXX", section="X", ext="wav")
     output_path = Path(root=f"mats/{model_alias}", task="lppXX", run="X", ext="npz")
 
     for lang in tqdm(language, desc="lang", ncols=80):
+
+        if untrained:
+            seeds = dict(EN=42, CN=43, FR=44)
+            set_seed(seeds[lang])
+            config = AutoConfig.from_pretrained(modelname, output_hidden_states=True)
+            model = AutoModel.from_config(config)
+            model = model.eval()
+            model = model.to(device)
+
         tokenizer.set_prefix_tokens(language=LANGUAGE2CODE[lang])
         tokenizer.add_prefix_space = False if lang == CN else True  # NOTE right?
 

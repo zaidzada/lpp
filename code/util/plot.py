@@ -1,4 +1,5 @@
 import numpy as np
+from matplotlib import pyplot as plt
 from surfplot import Plot
 
 
@@ -28,7 +29,11 @@ def build_surf(
 
     if cbar:
         plot._add_colorbars(
-            ax=axis, n_ticks=2, location=cbar_location, aspect=cbar_aspect
+            ax=axis,
+            n_ticks=2,
+            location=cbar_location,
+            aspect=cbar_aspect,
+            fontsize=plt.rcParams.get("xtick.labelsize", 8),
         )
 
     return figure
