@@ -1,6 +1,6 @@
 install:
 	conda create -n lpp -c conda-forge datalad
-	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen plotly umap-learn openai spacy
+	pip install torch torchaudio nilearn ipykernel matplotlib seaborn himalaya natsort surfplot transformers ipywidgets ipympl tiktoken protobuf sentencepiece nltk voxelwise_tutorials accelerate simalign neuromaps librosa pyphen plotly umap-learn openai spacy anytree
 	# TODO install surfplot latest version from GitHub
 	conda install mesalib --channel conda-forge --override-channels --freeze-installed
 	# NOTE: search for vtk using `conda search vtk` and then find the build with omesa
@@ -184,6 +184,9 @@ encode_sents:
 # takes less than 15 min
 encode_sents_untrained:
 	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT-untrained
+
+encode_per_sentence:
+	python code/encoding_per_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
 
 
 # encoding multiple feature spaces

@@ -3,8 +3,34 @@ TR = 2
 EN, CN, FR = "EN", "CN", "FR"
 LANGS = (EN, CN, FR)
 LANGS_COMB = ((EN, CN), (EN, FR), (CN, FR))
+LANGS_COMB6 = ((EN, CN), (EN, FR), (CN, FR), (CN, EN), (FR, EN), (FR, CN))
+LANGS_COMB9 = (
+    (EN, EN),
+    (EN, CN),
+    (EN, FR),
+    (CN, CN),
+    (CN, FR),
+    (CN, EN),
+    (FR, FR),
+    (FR, EN),
+    (FR, CN),
+)
 LANG_COLORS = dict(EN="#808080", CN="#DE3D33", FR="#4177F7", CNFR="#C543AB")
 LANG_COLORS_LIGHT = dict(EN="#BEBEBE", CN="#FF998A", FR="#96BDFF", CNFR="#FA96E1")
+
+"""
+#
+  0   0   0 #000000 black
+255 255 255 #FFFFFF white
+128 128 128 #808080 gray
+222  61  51 #DE3D33 red
+ 65 119 247 #4177F7 blue
+197  67 171 #C543AB purple
+190 190 190 #BEBEBE light gray
+255 153 138 #FF998A light red
+150 189 255 #96BDFF light blue
+250 150 225 #FA96E1 light purple
+"""
 
 RUNS = (1, 2, 3, 4, 5, 6, 7, 8, 9)
 N_RUNS = len(RUNS)
