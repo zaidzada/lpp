@@ -149,10 +149,10 @@ encode_spectral_afni:
 
 # took 60 min
 encode_bert:
-	python code/encoding.py -m bert-english -l EN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	python code/encoding.py -m bert-french -l FR --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	python code/encoding.py -m bert-chinese -l CN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
-	python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --save-model
+# 	python code/encoding.py -m bert-english -l EN --layer=0 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+# 	python code/encoding.py -m bert-french -l FR --layer=0 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	python code/encoding.py -m bert-chinese -l CN --layer=0 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+# 	python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --save-model
 
 # took 60 min
 encode_bert_untrained:

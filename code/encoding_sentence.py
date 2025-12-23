@@ -15,6 +15,12 @@ from util.transcript import get_aligned_transcript
 
 LANG2MODEL = {
     "uBERT": {EN: "bert-english", CN: "bert-chinese", FR: "bert-french", "layer": 11},
+    "uBERTl0": {
+        EN: "bert-english",
+        CN: "bert-chinese",
+        FR: "bert-french",
+        "layer": "0",
+    },
     "uBERT-untrained": {
         EN: "bert-en-untrained",
         CN: "bert-cn-untrained",
@@ -22,6 +28,7 @@ LANG2MODEL = {
         "layer": 11,
     },
     "spectral": {EN: "spectral", CN: "spectral", FR: "spectral", "layer": "None"},
+    "spectral-v2": {EN: "spectral-v2", CN: "spectral-v2", FR: "spectral-v2", "layer": "None"},
     "mBERT": {EN: "bert-multi", CN: "bert-multi", FR: "bert-multi", "layer": 11},
     "whisper": {
         EN: "whisper-large",
@@ -48,6 +55,7 @@ def main(
     source_lang: list[str],
     target_lang: list[str],
     space: str,
+    shuffle: bool,
     **kwargs,
 ):
 
@@ -111,6 +119,10 @@ def main(
             sentence_confounds = np.hstack((sentence_confounds, sentence_trs))
             sentence_group_data = get_residuals(sentence_group_data, sentence_confounds)
 
+            if shuffle:
+                rng = np.random.default_rng(42)
+                sentence_group_data = rng.permutation(sentence_group_data)
+
             for sub_lang in tqdm(source_lang, desc="src", leave=False, ncols=80):
                 sub_df = get_aligned_transcript(sub_lang)
                 sub_df["onset"] += 6  # to account for HRF
@@ -155,9 +167,12 @@ def main(
                     del output_path["layer"]
                     output_path.update(
                         root="results/encoding-sentence",
+                        datatype=output_path[
+                            "datatype"
+                        ],  # + modelname,  # if layer != 11
                         run=f"{run:02d}",
                         group=group_lang,
-                        suffix="encoding",
+                        suffix="encoding" if not shuffle else "shuffled",
                         ext=".npy",
                     )
                     output_path.mkdirs()
@@ -175,6 +190,7 @@ if __name__ == "__main__":
     parser.add_argument("--source-lang", nargs="+", choices=LANGS, default=LANGS)
     parser.add_argument("-d", "--desc", type=str, default=None)
     parser.add_argument("-e", "--hemi", type=str, default="L")
+    parser.add_argument("-s", "--shuffle", action="store_true")
     parser.add_argument("-n", "--numpy", action="store_true")
     parser.add_argument("-v", "--verbose", action="store_true")
 

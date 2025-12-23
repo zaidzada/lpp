@@ -70,6 +70,7 @@ def get_whisper_features(lang: str, modelname: str, **kwargs) -> np.ndarray:
     for run in RUNS:
         audio_path.update(run=run)
         feature = np.load(audio_path)
+        # feature = feature['input_embeddings'].squeeze()  # for npz
 
         n_trs = TRIAL_TRS[lang][run - 1]
         n_features = len(feature)

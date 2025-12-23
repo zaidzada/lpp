@@ -64,8 +64,8 @@ def main(language: list[str], **kwargs):
     audio_path = Path(root="ds003643/stimuli", task="lppXX", section="X", ext="wav")
     output_path = Path(root="mats/spectral", task="lppXX", run="X", ext="npy")
 
-    for lang in tqdm(language, desc="lang"):
-        for run in tqdm(RUNS, desc="run ", leave=False):
+    for lang in tqdm(language, desc="lang", ncols=80):
+        for run in tqdm(RUNS, desc="run ", ncols=80, leave=False):
             audio_path.update(task=f"lpp{lang}", section=f"{run}")
             file_path = audio_path.fpath
             if lang != "EN":
