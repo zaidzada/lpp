@@ -1,0 +1,11 @@
+*
+!README.md
+!Makefile
+!code/
+!code/util/
+!code/archive/
+!*.py
+!*.ipynb
+!*.sh
+!requirements.txt
+!.gitignore
