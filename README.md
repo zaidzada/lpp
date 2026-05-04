@@ -25,9 +25,9 @@ The use of GPUs is optional but speeds up the encoding analyses and extracting e
 The following installation should take less than 5 minutes.
 
 ```bash
-git clone  git@github.com:zaidzada/lpp.git
+git clone git@github.com:zaidzada/lpp.git
 cd lpp
-uv venv --python 33.13
+uv venv --python 3.13
 uv pip install -f requirements.txt
 ```
 
