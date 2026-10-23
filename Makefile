@@ -1,6 +1,6 @@
 install:
 	uv venv --python 3.13
-	uv pip install -f requirements.txt
+	uv pip install -r requirements.txt
 
 # not sure if these are needed anymore
 # 	conda create -n lpp -c conda-forge datalad
@@ -78,6 +78,14 @@ bert_embs_untrained:
 	python code/features_bert.py -l FR -a bert-fr-untrained -m dbmdz/bert-base-french-europeana-cased --untrained
 	# python code/features_bert.py -a bert-untrained -m google-bert/bert-base-multilingual-cased --untrained
 
+spacy_embs:
+# 	python -m spacy download en_core_web_lg
+# 	python -m spacy download zh_core_web_lg
+# 	python -m spacy download fr_core_news_lg
+	uv run code/features_spacy.py -l EN -a spacy-large -m en_core_web_lg
+	uv run code/features_spacy.py -l CN -a spacy-large -m zh_core_web_lg
+	uv run code/features_spacy.py -l FR -a spacy-large -m fr_core_news_lg
+
 # 10 min each
 mbert_embs:
 	python code/features_mbert.py -l ALB ARA ARM BEN BOS BUL BUR CAT HRV CZE DAN DUT EST FIN GEO GER GRE GUJ HIN HUN ISL IND ITA JPN KAN KAZ KOR LAV LIT MAC MAY MAL MAR MON NOR PER POL POR PAN RUM RUS SRP SLO SLV SPA SWA SWE TGL TAM TEL THA TUR UKR URD VIE
@@ -127,14 +135,22 @@ encode_bert_multi_untrained:
 encode_bert_multi_token:
 	python code/encoding_mbert_token.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy
 
+# salloc --gres=gpu:1 --mem=8G --time=30 
+# EN took ~15 min, CN took ~ 9 min, FR took ~ 6 min on an A100 80GB GPU
+encode_spacy:
+	uv run code/encoding.py -m spacy-large -l EN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	uv run code/encoding.py -m spacy-large -l CN --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	uv run code/encoding.py -m spacy-large -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+
 # evaluate encoding across languages
 # --------------------------------
 
-# takes less than 15 min
+# each line takes less than 15 min on the CPU
 encode_sents:
 	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
 	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m mBERT
 	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spectral
+	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m spacy
 	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper
 	python code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m whisper-english --source-lang EN
 
