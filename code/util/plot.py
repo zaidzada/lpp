@@ -1,3 +1,5 @@
+from typing import Optional
+
 import numpy as np
 from matplotlib import pyplot as plt
 from surfplot import Plot
@@ -5,12 +7,12 @@ from surfplot import Plot
 
 def build_surf(
     plot: Plot,
-    figure=None,
+    figure: Optional[plt.Figure] = None,
     axis=None,
     cbar: bool = True,
     cbar_location: str = "right",
     cbar_aspect: int = 8,
-    **kwargs
+    **kwargs,
 ):
     if figure is None and axis is None:
         return plot.build(**kwargs)
@@ -22,7 +24,7 @@ def build_surf(
 
     if axis is None:
         figsize = tuple((np.array(plot.size) / 100) + 1)
-        axis = figure.subplots(figsize=figsize)
+        _, axis = plt.subplots(figsize=figsize)
 
     axis.imshow(x)
     axis.axis("off")

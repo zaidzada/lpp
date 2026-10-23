@@ -104,7 +104,8 @@ def get_transcript_features(
     for run in RUNS:
         emb_path.update(run=run)
         feature = np.load(emb_path.fpath, mmap_mode="r")
-        feature = feature[layer]
+        if layer is not None:
+            feature = feature[layer]
 
         df_run = df_transcript[df_transcript.section == run]
         df_run.reset_index(drop=True, inplace=True)
@@ -179,14 +180,12 @@ def main(
     affine = nib.load(masker.mask_img).affine
 
     for lang in tqdm(language, desc="lang", ncols=80):
-
         _, features = get_features(lang, modelname, layer=layer)
 
         lang_runs = TRIAL_TRS[lang]
         run_ids = np.repeat(np.arange(N_RUNS), lang_runs)
 
         for sub in tqdm(SUBS[lang], desc="sub ", leave=False, ncols=80):
-
             output_path.update(sub=sub)
             output_path.mkdirs()
 
@@ -238,7 +237,9 @@ if __name__ == "__main__":
     parser.add_argument("--root", required=True)
     parser.add_argument("-p", "--space", required=True)
     parser.add_argument("-m", "--modelname", required=True)
-    parser.add_argument("--layer", type=int)  # , required=True) only if decoder
+    parser.add_argument(
+        "--layer", type=int, default=None
+    )  # , required=True) only if decoder
     parser.add_argument("--desc", type=str)
     parser.add_argument("--hemi", type=str)
     parser.add_argument("--numpy", action="store_true")

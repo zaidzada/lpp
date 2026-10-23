@@ -27,8 +27,14 @@ LANG2MODEL = {
         FR: "bert-fr-untrained",
         "layer": 11,
     },
+    "spacy": {EN: "spacy-large", CN: "spacy-large", FR: "spacy-large", "layer": "None"},
     "spectral": {EN: "spectral", CN: "spectral", FR: "spectral", "layer": "None"},
-    "spectral-v2": {EN: "spectral-v2", CN: "spectral-v2", FR: "spectral-v2", "layer": "None"},
+    "spectral-v2": {
+        EN: "spectral-v2",
+        CN: "spectral-v2",
+        FR: "spectral-v2",
+        "layer": "None",
+    },
     "mBERT": {EN: "bert-multi", CN: "bert-multi", FR: "bert-multi", "layer": 11},
     "whisper": {
         EN: "whisper-large",
@@ -100,7 +106,8 @@ def main(
                 ]
 
             section_indices = (
-                group_run_df.groupby("sentence_index")["TR"]
+                group_run_df
+                .groupby("sentence_index")["TR"]
                 .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
                 .tolist()
             )
@@ -112,9 +119,9 @@ def main(
                 root="mats/confounds", task=f"lpp{group_lang}", run=run + 1, ext=".tsv"
             )
             group_confounds = pd.read_csv(confound_path, sep="\t", index_col=0)
-            sentence_confounds = np.stack(
-                [group_confounds[slc].mean(0) for slc in section_indices]
-            )
+            sentence_confounds = np.stack([
+                group_confounds[slc].mean(axis=0) for slc in section_indices
+            ])
             sentence_trs = np.array([len(p) for p in parts]).reshape(-1, 1)
             sentence_confounds = np.hstack((sentence_confounds, sentence_trs))
             sentence_group_data = get_residuals(sentence_group_data, sentence_confounds)
@@ -134,7 +141,8 @@ def main(
                     ]
 
                 section_indices = (
-                    sub_run_df.groupby("sentence_index")["TR"]
+                    sub_run_df
+                    .groupby("sentence_index")["TR"]
                     .apply(lambda x: slice(x.iloc[0].item(), x.iloc[-1].item() + 1))
                     .tolist()
                 )
