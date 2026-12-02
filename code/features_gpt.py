@@ -3,7 +3,7 @@ import pandas as pd
 import torch
 from accelerate import Accelerator, find_executable_batch_size
 from tqdm import tqdm
-from transformers import AutoConfig, AutoModel, AutoTokenizer, set_seed
+from transformers import AutoConfig, AutoModelForCausalLM, AutoTokenizer, set_seed
 from util.constants import LANGS
 from util.path import Path
 from util.transcript import get_aligned_transcript
@@ -12,17 +12,19 @@ torch.set_grad_enabled(False)
 
 
 def transform(
-    df: pd.DataFrame, tokenizer, model, context_len: int = 512, device: str = "cpu"
+    df: pd.DataFrame, tokenizer, model, context_len: int = 499, device: str = "cpu"
 ) -> np.ndarray:
 
     fill_value = 0
     if tokenizer.pad_token_id is not None:
         fill_value = tokenizer.pad_token_id
 
-    token_ids = df["token_id"].to_numpy()
+    token_ids = df["token_id"].tolist()
+
+    cls_id = tokenizer.cls_token_id  # Goldfish: [CLS], same as BOS
     data = torch.full((len(token_ids), context_len + 1), fill_value, dtype=torch.long)
     for i in range(len(token_ids)):
-        example_tokens = token_ids[max(0, i - context_len) : i + 1]
+        example_tokens = [cls_id] + token_ids[max(0, i - context_len + 1) : i + 1]
         data[i, -len(example_tokens) :] = torch.tensor(example_tokens)
 
     accelerator = Accelerator()
@@ -44,12 +46,23 @@ def transform(
         embeddings = []
 
         for batch in data_dl:
-            output = model(batch.to(device), output_hidden_states=True)
-            logits = output.logits
+            attention_mask = (batch != fill_value).long()
+            position_ids = (attention_mask.cumsum(-1) - 1).clamp(min=0)
+
+            output = model(
+                batch.to(device),
+                attention_mask=attention_mask.to(device),
+                position_ids=position_ids.to(device),
+                output_hidden_states=True,
+            )
+
             states = output.hidden_states
+            batch_embeddings = [state[:, -1, :].numpy(force=True) for state in states]
+            embeddings.append(batch_embeddings)
 
             true_ids = batch[:, -1]
             brange = list(range(len(true_ids)))
+            logits = output.logits
             logits_order = logits[:, -2, :].argsort(descending=True)
             batch_top_guesses = logits_order[:, 0]
             batch_ranks = torch.eq(
@@ -58,13 +71,10 @@ def transform(
             batch_probs = torch.softmax(logits[:, -2, :], dim=-1)
             batch_true_probs = batch_probs[brange, true_ids]
             batch_entropy = torch.distributions.Categorical(probs=batch_probs).entropy()
-            batch_embeddings = [state[:, -1, :].numpy(force=True) for state in states]
-
             top_guesses.append(batch_top_guesses.numpy(force=True))
             ranks.append(batch_ranks.numpy(force=True))
             true_probs.append(batch_true_probs.numpy(force=True))
             entropies.append(batch_entropy.numpy(force=True))
-            embeddings.append(batch_embeddings)
 
         return top_guesses, ranks, true_probs, entropies, embeddings
 
@@ -105,9 +115,11 @@ def main(
     if untrained:
         set_seed(42)
         config = AutoConfig.from_pretrained(modelname, output_hidden_states=True)
-        model = AutoModel.from_config(config)
+        model = AutoModelForCausalLM.from_config(config)
     else:
-        model = AutoModel.from_pretrained(modelname, output_hidden_states=True)
+        model = AutoModelForCausalLM.from_pretrained(
+            modelname, output_hidden_states=True
+        )
 
     print(
         f"Model : {modelname}"
@@ -132,8 +144,7 @@ def main(
         for run, section_df in tqdm(
             transcript_df.groupby("section"), desc="run ", leave=False, ncols=80
         ):
-            embeddings = transform(model, tokenizer, section_df)
-            breakpoint()
+            embeddings = transform(section_df, tokenizer, model, device=device)
 
             output_path.update(task=f"lpp{lang}", run=f"{run}")
             output_path.mkdirs()

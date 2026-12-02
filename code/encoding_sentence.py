@@ -46,6 +46,18 @@ LANG2MODEL = {
         EN: "whisper-english",
         "layer": 12,
     },
+    "goldfish": {
+        EN: "goldfish-english",
+        CN: "goldfish-chinese",
+        FR: "goldfish-french",
+        "layer": 8,
+    },
+    "goldfish-untrained": {
+        EN: "goldfish-english-untrained",
+        CN: "goldfish-chinese-untrained",
+        FR: "goldfish-french-untrained",
+        "layer": 8,
+    },
 }
 
 

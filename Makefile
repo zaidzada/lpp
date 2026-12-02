@@ -119,7 +119,6 @@ encode_bert:
 	python code/encoding.py -m bert-chinese -l CN --layer=0 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-multi --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --save-model
 
-# took 60 min
 encode_bert_untrained:
 	python code/encoding.py -m bert-en-untrained -l EN --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 	python code/encoding.py -m bert-fr-untrained -l FR --layer=11 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
@@ -161,7 +160,6 @@ encode_sents_untrained:
 encode_per_sentence:
 	python code/encoding_per_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m uBERT
 
-
 # encoding multiple feature spaces
 # --------------------------------
 
@@ -183,3 +181,30 @@ encode_seamless_afni:
 		code/encoding_banded.py -m seamless-large --layer=12 -l FR --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
 
 # tplnew = image.resample_to_img("mats/tpl-MNIColin27_desc-brain_mask.nii.gz", bold_path, interpolation="nearest", copy_header=True, force_resample=False)
+
+# goldfish revision
+# --------------------------------
+
+# export HF_HUB_OFFLINE=1
+goldfish_embs:
+	uv run code/features_gpt.py -l EN -a goldfish-english -m goldfish-models/eng_latn_1000mb
+	uv run code/features_gpt.py -l CN -a goldfish-chinese -m goldfish-models/zho_hans_1000mb
+	uv run code/features_gpt.py -l FR -a goldfish-french -m goldfish-models/fra_latn_1000mb
+	uv run code/features_gpt.py -l EN -a goldfish-english-untrained -m goldfish-models/eng_latn_1000mb --untrained
+	uv run code/features_gpt.py -l CN -a goldfish-chinese-untrained -m goldfish-models/zho_hans_1000mb --untrained
+	uv run code/features_gpt.py -l FR -a goldfish-french-untrained -m goldfish-models/fra_latn_1000mb --untrained
+
+# took 60 min
+encode_goldfish:
+	uv run code/encoding.py -m goldfish-english -l EN --layer=8 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	uv run code/encoding.py -m goldfish-french -l FR --layer=8 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	uv run code/encoding.py -m goldfish-chinese -l CN --layer=8 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+
+encode_goldfish_untrained:
+	uv run code/encoding.py -m goldfish-english-untrained -l EN --layer=8 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	uv run code/encoding.py -m goldfish-french-untrained -l FR --layer=8 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+	uv run code/encoding.py -m goldfish-chinese-untrained -l CN --layer=8 --space MNIColin27native --root ds003643/derivatives/afni --desc preproc
+
+encode_goldfish_sents:
+	uv run code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m goldfish
+	uv run code/encoding_sentence.py --space MNIColin27native --root ds003643/derivatives/afni --desc preproc --numpy -m goldfish-untrained
