@@ -9,3 +9,5 @@
 !*.sh
 !requirements.txt
 !.gitignore
+!transcripts/
+!transcripts/**
